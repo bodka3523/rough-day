@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<script>
+  // Warm the 3D entry point only when opening a hole, not on the tee sheet.
+  if(new URLSearchParams(location.search).has('hole')){
+    for(const href of ['three.module.js','game.js']){
+      const link=document.createElement('link')
+      link.rel='modulepreload';link.href=href;document.head.append(link)
+    }
+  }
+</script>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rough Day · Stadium Course</title>
+<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="menu.css">
+<link rel="stylesheet" href="menu-audio.css">
+<link rel="stylesheet" href="tutorial.css">
+<link rel="stylesheet" href="drop-zone.css">
+<link rel="stylesheet" href="window-transition.css">
+<body class="loading">
+<main id="clubhouse" hidden>
+  <div class="courseCover">
+    <img id="courseArt" alt="" decoding="async" fetchpriority="high">
+    <div class="startScreen">
+      <h1 aria-label="Rough Day">
+        <svg viewBox="0 0 435 216" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+          <g transform="translate(41 3) skewX(-11)">
+            <path d="M0 100V0H38Q73 0 73 30V36Q73 53 57 60L75 100H45L31 65H27V100ZM27 20V45H34Q46 45 46 34V30Q46 20 35 20Z"/>
+            <path d="M78 36Q78 -2 115 -2Q152 -2 152 36V64Q152 102 115 102Q78 102 78 64ZM106 32V68Q106 81 115 81Q124 81 124 68V32Q124 19 115 19Q106 19 106 32Z"/>
+            <path d="M158 0H186V69Q186 81 195 81Q204 81 204 69V0H231V67Q231 102 194 102Q158 102 158 67Z"/>
+            <path d="M237 36Q237 -2 275 -2Q311 -2 311 32V36H284V31Q284 19 275 19Q265 19 265 32V69Q265 81 275 81Q285 81 285 69V63H273V44H311V100H294L292 92Q285 102 269 102Q237 102 237 67Z"/>
+            <path d="M317 0H345V38H364V0H392V100H364V61H345V100H317Z"/>
+            <g transform="translate(0 108)" fill="var(--sun)">
+              <path d="M0 0H42Q87 0 87 39V61Q87 100 42 100H0ZM32 22V78H39Q54 78 54 63V37Q54 22 39 22Z"/>
+              <path d="M85 100L115 0H158L187 100H153L149 82H121L117 100ZM126 61H144L135 20Z"/>
+              <path d="M162 0H198L213 36L229 0H264L229 63V100H196V63Z"/>
+              <path d="M272 86V0H279C317 0 330 30 388 16C349 67 308 29 279 52V86Z"/>
+              <path d="M266 80C220 83 225 101 286 101C325 101 357 91 350 85C345 80 321 77 286 79V82C345 83 319 95 283 95C256 95 241 88 266 83Z"/>
+            </g>
+          </g>
+        </svg>
+      </h1>
+      <div class="startChoices" role="group" aria-label="Main menu">
+        <a id="playFull">Play 18 Holes</a>
+        <a id="playFront">Play Front Nine</a>
+        <a id="playNine">Play Back Nine</a>
+        <button id="practiceButton" aria-haspopup="dialog">Practice</button>
+        <button id="helpButton" aria-haspopup="dialog">How to Play</button>
+      </div>
+    </div>
+    <div class="venue">
+      <span>Home Bend Golf Club</span>
+      <div class="courseInfo"><span>Stadium Course</span><span id="parTotal"></span><span id="ydTotal"></span></div>
+    </div>
+  </div>
+  <dialog id="practiceSheet" aria-labelledby="practiceTitle">
+    <form method="dialog"><h2 id="practiceTitle">Practice a hole</h2><button aria-label="Close practice">×</button></form>
+    <div class="teeHead">
+    <div class="teeColumns" aria-hidden="true"><span>No.</span><span>Hole</span><span>Par</span><span>Yards</span></div>
+    <div class="teeColumns" aria-hidden="true"><span>No.</span><span>Hole</span><span>Par</span><span>Yards</span></div>
+    </div>
+    <div id="holes"></div>
+  </dialog>
+</main>
+<dialog id="instructions" aria-labelledby="helpTitle">
+  <div class="lessonTop">
+    <h2 id="helpTitle">How to play</h2>
+    <form method="dialog"><button aria-label="Close tutorial">×</button></form>
+  </div>
+  <div class="lessonSteps" role="group" aria-label="Choose a lesson">
+    <button autofocus>01 Aim</button><button>02 Swing</button><button>03 Lies</button><button>04 Putt</button>
+  </div>
+  <div class="drill">
+    <h3>Play the wind</h3>
+    <p>On 17, try a 9 iron. The yellow target shows <strong>no-wind carry</strong>. Wind (yd) estimates drift from that line. Aim against it and allow for bounce.</p>
+    <div class="lessonBoard">
+      <svg viewBox="0 0 200 100" aria-hidden="true">
+        <ellipse cx="100" cy="30" rx="54" ry="19" fill="#70995e" transform="rotate(-6 100 30)"/>
+        <ellipse cx="100" cy="30" rx="42" ry="14" fill="#a5c884" transform="rotate(-6 100 30)"/>
+        <path d="M100 30V5l16 5-16 5" fill="#fff" stroke="#fff"/>
+        <path id="windAim" d="M100 92L100 30" stroke="#fff" stroke-dasharray="3 2"/>
+        <circle cx="100" cy="92" r="3" fill="white"/>
+      </svg>
+      <div><strong>→ 4 mph</strong>Wind pushes right.<br>Where do you aim?</div>
+    </div>
+    <div class="choices"><button>Left</button><button>At the pin</button><button>Right</button></div>
+    <p class="answer" role="status"></p>
+    <p class="keys"><strong>Q / E</strong> Club · <strong>A / D</strong> Aim · <strong>W / S</strong> Farther / closer</p>
+  </div>
+  <div class="drill" hidden>
+    <h3>Time three taps</h3>
+    <p>Press <strong>Space</strong> or tap below to start. Stop on the lime power band, then hit the lower band on the way back.</p>
+    <button id="rehearse">
+      <canvas width="330" height="348" aria-hidden="true"></canvas>
+      <span><strong>1 · Start</strong><span>9 iron · 128 yd</span></span>
+    </button>
+    <p class="answer" role="status"></p>
+    <p class="keys">On course: <strong>Esc</strong> cancels a sweep. Early pulls left, late pushes right.</p>
+  </div>
+  <div class="drill" hidden>
+    <h3>Know your lie</h3>
+    <p>Rough cuts carry. Check your new range and take more club if needed. In a bunker, use the sand wedge to get out.</p>
+    <div class="lessonBoard"><div><strong>Two shots played</strong>Your second shot stops entirely beyond the white stakes. Which shot comes next?</div></div>
+    <div class="choices"><button>Third</button><button>Fourth</button><button>Fifth</button></div>
+    <p class="answer" role="status"></p>
+    <p class="keys"><strong>Water</strong> costs one penalty stroke. Replay from the previous spot or use Rough Day’s drop zone on 17. White stakes mark out of bounds: replay only, plus one penalty stroke.</p>
+  </div>
+  <div class="drill" hidden>
+    <h3>Read the break</h3>
+    <p>Press <strong>G</strong> on the green. The dots move downhill. The straight line shows your starting direction, not the curve of the putt.</p>
+    <div class="lessonBoard">
+      <svg viewBox="0 0 200 100" aria-hidden="true">
+        <path d="M20 10H180M20 30H180M20 50H180M20 70H180M20 90H180M40 0V100M60 0V100M80 0V100M100 0V100M120 0V100M140 0V100M160 0V100" stroke="#ffffff50"/>
+        <path d="M20 30H180M20 50H180M20 70H180" stroke="#dfff94" stroke-dasharray="2 18" stroke-width="3" class="slopeDots"/>
+        <circle cx="100" cy="10" r="5" fill="#09201a" stroke="#fff"/>
+        <path id="puttAim" d="M100 90L100 10" stroke="#fff" stroke-dasharray="3 2" fill="none"/>
+        <circle cx="100" cy="90" r="4" fill="white"/>
+      </svg>
+      <div><strong>← Downhill</strong>The putt breaks left.<br>Pick your start line.</div>
+    </div>
+    <div class="choices"><button>Left</button><button>At the cup</button><button>Right</button></div>
+    <p class="answer" role="status"></p>
+    <p class="keys"><strong>Flat pace</strong> assumes level ground. Ease off downhill and add power uphill.</p>
+  </div>
+  <div class="lessonEnd"><a href="?hole=17&amp;mode=practice">Practice hole 17 ↗</a><button id="advanceLesson">Next →</button></div>
+  <div class="lessonHelp">C · Camera &nbsp; / &nbsp; V · Aim view &nbsp; / &nbsp; M · Sound &nbsp; / &nbsp; R · Restart hole</div>
+</dialog>
+<div id="holeLoading" role="status">Loading hole</div>
+<div id="playing" hidden>
+<a href="?" id="toMenu" title="Return to Menu" aria-label="Return to Menu">‹ &nbsp; Menu</a>
+<canvas id="overlay"></canvas>
+<header aria-label="Score and conditions">
+  <div class="scoreline">
+    <svg class="portrait" viewBox="0 0 56 46" aria-hidden="true">
+      <path fill="#b5cdb7" d="M0 0h56v46H0z"/>
+      <path fill="#a15b38" d="M16 24h16l-1 14-15 1z"/>
+      <path fill="#10544c" d="M0 46v-4l14-9 16 4 3-3 14 9 3 3"/>
+      <path fill="#fffaea" d="m14 32 12 6 5 6-9-4-10-6z"/>
+      <path fill="#3b2922" d="M11 16h26l-9 12-12 2-4-5z"/>
+      <path fill="#d99768" d="M20 14h18l1 8 3 5-3 1-2 6q-1 3-5 2l-8-3-5-7-2-3z"/>
+      <path fill="#b77650" d="M20 15h18l1 6-14 3-2 6-4-4z"/>
+      <circle fill="#e6a679" cx="19" cy="24" r="3.6"/>
+      <path fill="#182d2e" d="m19 20 9 1 13-1-1 5-2 1-2-3-2 4-5-1-2-4-8-1z"/>
+      <path fill="#79b7b7" d="m29 22 5-.2-3 2z"/>
+      <path fill="#fffdf2" d="M10 17Q10 4 24 4q13 0 15 12l10 3-2 1-20-2z"/>
+      <path fill="#d9ded1" d="M10 17Q10 5 24 4q-6 4-5 13z"/>
+      <path fill="#164e43" d="m10 16 17 1 22 2-2 2-20-2-17-1zM31 9l4 3-4 2z"/>
+    </svg>
+    <input id="golferName" aria-label="Golfer name" title="Edit golfer name" value="Player" maxlength="18" spellcheck="false">
+    <div class="strokes"><b id="count">0</b><small id="strokeLabel">Strokes</small></div>
+  </div>
+  <div id="marker">
+    <svg viewBox="0 0 16 18" aria-label="Pin"><path fill="currentColor" d="M3 1h1l11 4-10 4v6H3zM0 16h9v1H0z"/></svg>
+    <strong id="distance"></strong><span id="rise"></span><span id="wind"></span>
+  </div>
+  <div id="roundStatus"><span id="holeLabel"></span><span id="running"></span></div>
+</header>
+<button id="sound" aria-label="Mute sound" aria-pressed="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
+    <path class="waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+    <path class="muted" d="m16 9 6 6m0-6-6 6"/>
+  </svg>
+</button>
+<button id="restart" title="Restart this hole (R)">↻ &nbsp; Restart</button>
+<div id="chart">
+  <div class="mapTitle">
+    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.6"/><path d="M10 0v6m0 8v6M0 10h6m8 0h6"/></svg>
+    <strong id="legend">Landing zone</strong>
+    <span id="holeBadge"></span>
+  </div>
+  <button id="aimView" type="button" aria-pressed="false" aria-label="Aim view (V)" title="Aim view (V)">
+    <canvas id="map" aria-hidden="true"></canvas><span id="aimViewLabel">Aim view <kbd>V</kbd></span>
+  </button>
+  <div class="mapFoot"><span id="metric">Carry</span><strong id="estimate"></strong></div>
+  <div id="driftRead" hidden><span>Wind (yd)</span><strong id="drift"></strong></div>
+  <span id="limit"></span>
+</div>
+<div id="notice" role="status"></div>
+<button id="skip" hidden>Space · Skip crossing</button><nav>
+<button id="view"><kbd>C</kbd> Camera</button>
+<div><button id="left" aria-label="Aim left"><kbd>A</kbd></button> Aim <span id="angle"></span> <button id="right" aria-label="Aim right"><kbd>D</kbd></button></div>
+<div id="range">
+<button id="near" title="Closer (S or ↓)"><kbd>S</kbd> Closer</button>
+<span>Target <b id="yards"></b></span>
+<button id="far" title="Farther (W or ↑)">Farther <kbd>W</kbd></button>
+</div>
+<button id="grid"><kbd>G</kbd> <span id="gridText">Read green</span></button>
+</nav>
+<aside>
+<div id="action">
+<button id="hit"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" id="dial" pathLength="100"/></svg><small>Space</small><b id="cue">Start</b></button>
+<button id="cancel" hidden>Esc · Cancel</button>
+</div>
+<section>
+<div><small>Shot</small><b id="type"></b></div>
+<div><small>Lie</small><b id="lie"></b></div>
+<label><small>Club ⌄</small><b id="name"></b><select id="club" aria-label="Club"></select></label>
+<div><small id="powerLabel">Target</small><b id="strength"></b></div>
+</section>
+</aside>
+<div id="done" hidden role="dialog" aria-modal="true" aria-labelledby="score">
+  <div class="scoreMast">
+    <span class="scoreMark">Rough Day<span aria-hidden="true">.</span></span>
+    <small id="summary"></small>
+  </div>
+  <div class="scoreHero">
+    <div>
+      <span id="finishHoleName"></span>
+      <h1 id="score"></h1>
+      <p id="result"></p>
+    </div>
+    <div id="roundRead" class="roundRead" hidden>
+      <span id="roundReadTitle"></span>
+      <strong id="roundReadValue"></strong>
+      <span id="roundReadStrokes"></span>
+    </div>
+  </div>
+  <div id="card"></div>
+  <div class="endActions">
+    <a href="?" id="exitHole">Return to Menu</a>
+    <button id="again">Restart Hole</button>
+    <a class="major" id="nextHole">Next Hole</a>
+  </div>
+</div>
+</div>
+<script type="module" src="menu.js"></script>
+<script type="module" src="tutorial.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+body>select#club{position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0;pointer-events:none}
+#bagPicker {
+  --gold:#ffcf56;--mist:#cfdbd7;
+  width:min(860px,96vw);max-width:none;max-height:94dvh;padding:0 clamp(16px,3vw,30px) 22px;
+  background:#0b211f;color:#fffdf3;font:550 14px var(--rd-ui);
+  font-variant-numeric:tabular-nums lining-nums;border:0;overscroll-behavior:contain;
+}
+#bagPicker::backdrop{background:#051611ae;backdrop-filter:blur(4px)}
+.bagTop{display:flex;align-items:center;gap:16px;padding:14px 0 8px;position:sticky;top:0;background:#0b211f;z-index:1}
+.bagTop h2{font:italic 850 clamp(24px,3vw,34px)/1 var(--rd-ui);letter-spacing:-.045em;text-transform:uppercase;margin:0}
+.bagTop span{color:var(--gold);font-weight:650}
+.bagTop button{margin-left:auto;margin-right:-10px;font:24px/44px var(--rd-ui);width:44px}
+#bagPicker p,.bagNote{font-size:13px;color:var(--mist);margin:0}
+.bagNote{border-top:1px solid #ffffff26;margin-top:18px;padding-top:14px}
+.bagGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.bagGroups h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:23px 0 10px;font-weight:700;color:var(--gold)}
+.bagGroups button{display:grid;align-items:center;grid-template-columns:28px 1fr auto;gap:0 8px;text-align:left;width:100%;padding:8px;min-height:48px;border-top:1px solid #ffffff26;scroll-margin-block:84px 10px}
+.bagGroups button:hover:not(:disabled){background:#ffffff15;color:white}
+.bagGroups button[aria-pressed=true],.bagGroups button[aria-pressed=true]:hover:not(:disabled){background:var(--gold);color:#10201c}
+.bagGroups button:focus-visible{outline-offset:1px;outline:2px solid #fff}
+.bagGroups span{font-size:14px;font-weight:820;font-style:italic}
+.bagGroups strong{font-weight:590}
+.bagGroups em{font-style:normal;font-weight:600;white-space:nowrap}
+.bagGroups small{grid-column:2/-1;color:inherit;letter-spacing:0;margin:3px 0 0;font:500 12px var(--rd-ui)}
+.bagGroups small:empty{display:none}
+.bagGroups button:disabled{opacity:.58;cursor:not-allowed}
+@media(max-width:760px){
+ .bagGroups{grid-template-columns:1fr;gap:0}
+ .bagGroups button{min-height:44px}
+ #bagPicker{width:min(410px,94vw)}
+}
