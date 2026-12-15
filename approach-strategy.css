@@ -1,0 +1,19 @@
+#approachStrategy{
+ padding:6px 7px 7px;display:grid;gap:3px;border-top:1px solid var(--lines);
+ font:600 10px/1.23 var(--rd-ui);color:var(--soft);overflow-wrap:normal;
+}
+#approachStrategy>strong {font-size:11px;color:#fffdf3}
+#approachStrategy b {font-size:inherit}
+#approachStrategy .rdLay {color:#d6f0bd}
+#approachStrategy .rdAttack {color:var(--amber)}
+#approachStrategy small {display:block;margin:0;color:#d2dbc7;font:500 9px/1.2 var(--rd-ui);letter-spacing:0}
+@media (max-height:420px) and (orientation:landscape){
+ #approachStrategy {gap:2px;padding:4px 5px;font-size:9px}
+ #approachStrategy>strong {font-size:10px}
+}
+@media (max-height:440px) and (orientation:landscape) and (min-width:600px){
+ #approachStrategy{
+   position:absolute;right:calc(100% + 5px);top:0;width:150px;background:var(--hud);
+   border-top:0;border-right:1px solid var(--lines);
+ }
+}

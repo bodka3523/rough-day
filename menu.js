@@ -1,14 +1,16 @@
 import {holes as course, hole} from './holes.js'
 import {startClubhouseAudio} from './menu-audio.js'
+import {quickHoles,quickPar,readQuickBest,saveQuickBest} from './quick-three.js'
 
 const byId=id=>document.getElementById(id)
 const total=list=>list.reduce((sum,n)=>sum+n,0)
 const relative=n=>n===0?'E':n>0?'+'+n:String(n)
 const params=new URLSearchParams(location.search)
 const selection=params.get('round')
-const format=['front','full','back'].includes(selection)?selection:'back'
-const roundName={full:'Full round',front:'Front nine',back:'Back nine'}[format]
-const holes=course.filter(h=>format==='full'||(format==='front'?h.number<=9:h.number>=10))
+const format=['front','full','back','quick'].includes(selection)?selection:'back'
+const roundName={full:'Full round',front:'Front nine',back:'Back nine',quick:'Quick Three'}[format]
+const holes=format==='quick'?quickHoles.map(number=>course.find(h=>h.number===number)):
+  course.filter(h=>format==='full'||(format==='front'?h.number<=9:h.number>=10))
 const route=(number,round,completed=[],kind=format)=>{
   const query=new URLSearchParams({hole:number,mode:round?'round':'practice'})
   if(round&&kind!=='back')query.set('round',kind)
@@ -21,6 +23,7 @@ const route=(number,round,completed=[],kind=format)=>{
 const index=holes.findIndex(h=>h.number===hole?.number)
 const scores=params.has('scores')?params.get('scores').split(',').map(Number):[]
 const round=params.get('mode')==='round'&&index===scores.length&&scores.every(n=>Number.isSafeInteger(n)&&n>0)
+export const isQuickThree=round&&format==='quick'
 const through=count=>total(holes.slice(0,count).map(h=>h.par))
 
 function label(score,par){
@@ -30,7 +33,8 @@ function label(score,par){
 export function finishHole(strokes){
   const completed=round?[...scores,strokes]:[strokes]
   const last=round&&index===holes.length-1
-  const differential=total(completed)-(round?through(completed.length):hole.par)
+  const roundTotal=total(completed)
+  const differential=roundTotal-(round?through(completed.length):hole.par)
   const result=label(strokes,hole.par)
   const done=byId('done')
   const card=byId('card')
@@ -42,12 +46,12 @@ export function finishHole(strokes){
   done.setAttribute('aria-describedby','summary result')
   byId('summary').textContent=round?(roundName+' / '+(last?'Final':'Hole '+hole.number)):'Practice / Hole '+hole.number
   byId('finishHoleName').textContent=(last?hole.number+' · ':'')+hole.title
-  byId('score').textContent=last?'Round complete':result
+  byId('score').textContent=last?(isQuickThree?'Quick Three complete':'Round complete'):result
   byId('result').textContent=(last?result+' · ':'')+strokesText+' · Par '+hole.par+' · '+hole.yards+' yd'
   byId('roundRead').hidden=!round
   byId('roundReadTitle').textContent=last?'Final score':'Through '+hole.number
   byId('roundReadValue').textContent=relative(differential).replace('-', '−')
-  byId('roundReadStrokes').textContent=total(completed)+' strokes'
+  byId('roundReadStrokes').textContent=roundTotal+' strokes'
   card.replaceChildren()
   if(round){
     const progress=document.createElement('div')
@@ -59,9 +63,9 @@ export function finishHole(strokes){
     for(let offset=0;offset<completed.length;offset+=9){
       const nine=holes.slice(offset,offset+9)
       const played=completed.slice(offset,offset+9)
-      const side=nine[0].number===1?'OUT':'IN'
+      const side=isQuickThree?'Total':nine[0].number===1?'OUT':'IN'
       const table=document.createElement('table')
-      table.setAttribute('aria-label',side+' scorecard')
+      table.setAttribute('aria-label',(isQuickThree?roundName:side)+' scorecard')
       function row(heading,values,sum){
         const line=table.insertRow()
         for(const [i,value] of [heading,...values,sum].entries()){
@@ -89,6 +93,15 @@ export function finishHole(strokes){
       row('Strokes',nine.map((h,i)=>played[i]??'–'),total(played))
       card.append(table)
     }
+    if(isQuickThree&&last){
+      const best=saveQuickBest(roundTotal)
+      const record=document.createElement('p')
+      record.className='quickRecord'
+      if(best!==null){
+        record.textContent='Personal best · '+best+' strokes ('+relative(best-quickPar)+')'
+        card.append(record)
+      }
+    }
     if(upcoming){
       const preview=document.createElement('div')
       preview.className='upNext'
@@ -103,7 +116,7 @@ export function finishHole(strokes){
     }
   }
   next.hidden=!round
-  next.textContent=last?'Play another round':'Next hole'
+  next.textContent=last?(isQuickThree?'Replay Quick Three':'Play another round'):'Next hole'
   if(round)next.href=last?route(holes[0].number,true):route(upcoming.number,true,completed)
   again.textContent=round?'Restart hole':'Play again'
   done.hidden=false
@@ -140,7 +153,7 @@ export function renderRecovery(message){
   notice.firstElementChild.textContent=message
 }
 function gameView(){
-  document.title='Rough Day · Hole '+hole.number+' · '+hole.title
+  document.title='Rough Day · '+(isQuickThree?'Quick Three · ':'')+'Hole '+hole.number+' · '+hole.title
   byId('holeLabel').title=hole.tip
   byId('holeBadge').textContent=hole.number
   byId('holeLabel').textContent='Hole '+hole.number+'  ·  Par '+hole.par+'  ·  '+hole.yards+' yd'
@@ -150,8 +163,10 @@ function gameView(){
     const strokes=total(scores)+Number(count.textContent)
     const finished=byId('done').hidden?index:index+1
     const diff=finished===index?total(scores)-through(index):strokes-through(finished)
-    byId('running').textContent=round?'Round '+strokes+'  ·  '+relative(diff):'Practice'
-    byId('running').title=round?'Total strokes and score to par through '+finished+' completed holes':'Individual hole practice'
+    const running=byId('running')
+    running.textContent=isQuickThree?(index+1)+'/3 · '+relative(diff):round?'Round '+strokes+'  ·  '+relative(diff):'Practice'
+    running.title=isQuickThree?'Quick Three · '+strokes+' strokes · '+finished+' holes completed':
+      round?'Total strokes and score to par through '+finished+' completed holes':'Individual hole practice'
   }
   update()
   new MutationObserver(update).observe(count,{childList:true})
@@ -168,6 +183,10 @@ function gameView(){
 
 function clubhouse(){
   byId('clubhouse').hidden=false
+  const quick=byId('playQuick'),best=readQuickBest()
+  quick.href=route(quickHoles[0],true,[],'quick')
+  quick.title='Holes 4, 9 and 17 · Fixed pins and wind'+(best===null?'':' · Best '+best+' strokes')
+  byId('quickDetails').textContent=best===null?'3 holes · Par '+quickPar:'Best '+best+' ('+relative(best-quickPar)+')'
   byId('playFull').href=route(1,true,[],'full')
   byId('playFront').href=route(1,true,[],'front')
   byId('playNine').href=route(10,true,[],'back')

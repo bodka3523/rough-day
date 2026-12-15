@@ -84,7 +84,7 @@ export function startClubhouseAudio(){
     else{unlock();cue()}
     update()
   }
-  const startsHole=target=>target.closest('#playNine,.holeLink,#instructions a[href^="?hole="]')
+  const startsHole=target=>target.closest('#playQuick,#playNine,.holeLink,#instructions a[href^="?hole="]')
   button.onclick=toggle
   document.addEventListener('pointerdown',e=>{
     // Starting a hole needs its cue, not a fresh backing-track download.

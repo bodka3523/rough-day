@@ -167,7 +167,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 /* Keyboard focus takes priority over a resting pointer. */
 .startChoices > :focus-visible,
 .startChoices:not(:has(:focus-visible)) > :hover,
-.startChoices:not(:has(> :is(:focus-visible,:hover))) #playFull {
+.startChoices:not(:has(> :is(:focus-visible,:hover))) #playQuick {
   --choiceInk:#10251f;--choiceFill:var(--sun);--choiceShadow:none;--choiceArrow:1;
 }
 #clubhouse :focus-visible {outline:2px solid var(--ivory);outline-offset:4px}
@@ -244,3 +244,9 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 @media (max-height:550px){#clubhouse h1{width:min(36vh,200px);margin-bottom:10px}.startChoices>*{min-height:34px}}
 
 @media(max-width:849.98px){.teeHead>:last-child{display:none}}
+
+/* Quick Three uses the existing menu rhythm and the same results card. */
+#playQuick{justify-content:flex-start;gap:.55em;padding-right:1.8em;white-space:nowrap}
+#playQuick::after{position:absolute;right:.9em}
+#quickDetails{margin:0;color:inherit;opacity:.82;font-size:clamp(10px,.95vw,13px);letter-spacing:0;text-transform:none}
+#done .quickRecord{margin:0;padding:11px 0;color:var(--sun);font-weight:650}

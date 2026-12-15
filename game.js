@@ -1,3 +1,4 @@
+import {quickDispersion} from "./quick-three.js"
 import {islandDropOption} from './drop-zone.js'
 import {gradeDaylight,dayRig} from './natural-light.js'
 import {readCheckpoint,saveCheckpoint} from './hole-checkpoint.js'
@@ -19,6 +20,7 @@ import {shoreDetails} from './shore-details.js'
 import {windFlag} from './flag.js'
 import {golfBall} from './golf-ball.js'
 import {yardageMap} from './yardage.js'
+import {attachApproachStrategy} from './approach-strategy.js'
 import {Footwork} from './footwork.js'
 import {impacts} from './impacts.js'
 import {lake} from './lake.js'
@@ -31,7 +33,7 @@ import {v,mesh,golfer,addressFor} from './golfer.js'
 import {clubs,radius,lie,height,plan,groundStep,groundTick,greenRelease} from './course.js'
 // menu.js starts the selected hole through a lazy import. It has completed
 // evaluation before this hook runs, so there is no cyclic top-level await.
-const {finishHole,renderRecovery}=await import('./menu.js')
+const {finishHole,renderRecovery,isQuickThree}=await import('./menu.js')
 const $=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(43,1,.015,650)
 const audio=soundboard($('sound'))
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -350,12 +352,15 @@ function estimate(){
  drawMap()
 }
 const paintMap=yardageMap($('map'))
+const showApproach=attachApproachStrategy($('chart'))
 let lastMap=-Infinity
 function drawMap(tracking=false){
  const now=performance.now()
  if(tracking&&now-lastMap<36)return
  lastMap=now
- paintMap(ball.position,phase==='ready'?aimPoint:null,aim,preview.d*preview.spread,trace)
+ const show=hole.number===9&&phase==='ready'&&aimView&&!active()&&!dropOffered
+ const options=showApproach(p,aim,maxRange,strokes,show?ground():null,show,preview.spread)
+ paintMap(ball.position,phase==='ready'?aimPoint:null,aim,preview.d*preview.spread,trace,options)
 }
 function controls(){
  const busy=phase!=='ready'
@@ -394,6 +399,7 @@ function press(){
    if(!reducedMotion.matches)
      aimExit={eye:cam.position.clone(),target:previousCameraTarget.clone(),fov:cam.fov,t:0}
    aimView=false;aimBlend=0;view=0
+   drawMap()
  }
  if(meter.press(now)){
    dropOffered=false
@@ -402,7 +408,8 @@ function press(){
    // Never hold a timed stroke waiting for footwork or change its aim.
    feet.reset(aim)
    phase='swing';time=0;view=view===2?0:view;lines.visible=ring.visible=false
-   let a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())
+   const [angleSample,spreadSample]=isQuickThree?quickDispersion(hole.number,strokes):[Math.random(),Math.random()]
+   let a=angleSample*Math.PI*2,r=Math.sqrt(spreadSample)
    // A clean airborne strike clusters inside the displayed envelope.
    // Preserve the full lie penalty and never steer towards the hole.
    if(!putting())r*=.65+.35*Math.min(1,Math.abs(meter.error)*4)
@@ -800,10 +807,10 @@ $('skip').onclick=()=>{if(phase==='crossing')ready(arrival)}
 $('restart').onclick=$('again').onclick=restart
 $('grid').onclick=change(()=>read=!readGreen())
 $('view').onclick=()=>{if(phase==='ready'){
- aimView=false;view=(view+1)%3;cameraAimPoint=null;controls()
+ aimView=false;view=(view+1)%3;cameraAimPoint=null;controls();drawMap()
 }}
 $('aimView').onclick=()=>{if(phase==='ready'&&!active()){
- aimView=!aimView;cameraAimPoint=null;controls()
+ aimView=!aimView;cameraAimPoint=null;controls();drawMap()
 }}
 $('hit').onclick=e=>{if(e.detail<2||performance.now()-lastPress>=240)press()}
 $('cancel').onclick=()=>cancel('Cancelled')
@@ -837,7 +844,7 @@ onkeydown=e=>{
  if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target!==$('hit'))return
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)press();return}
  if(e.key==='Escape'){
-   if(aimView){aimView=false;controls()}else cancel('Cancelled')
+   if(aimView){aimView=false;controls();drawMap()}else cancel('Cancelled')
    return
  }
  const key=e.key.toLowerCase()

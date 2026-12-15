@@ -159,7 +159,7 @@ export function yardageMap(canvas){
  const routed=hole&&!island17,art=routed?routeArt():courseArt(),c=canvas.getContext('2d')
  const w=216,h=172
  canvas.width=w*3;canvas.height=h*3
- return (ball,target,aim,spread,trail)=>{
+ return (ball,target,aim,spread,trail,options=null)=>{
    const focus=target||ball
    // Keep the most recent stretch of flight in frame during the approach.
    const tail=trail.length?trail[Math.floor((trail.length-1)*.75)]:focus
@@ -175,6 +175,10 @@ export function yardageMap(canvas){
        l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.z);b=Math.max(b,p.z)
      }
      if(b>hole.yards-6){t=Math.min(t,-48);b=Math.max(b,hole.yards+29)}
+     for(const q of [options?.layup,options?.attack]){
+       if(!q)continue
+       l=Math.min(l,q.x-8);r=Math.max(r,q.x+8);t=Math.min(t,q.z-12);b=Math.max(b,q.z+8)
+     }
    }
    const zoom=routed?Math.min(4.1,184/(r-l),128/(b-t)):Math.min(5.25,190/(right-left),143/(bottom-top))
    c.setTransform(3,0,0,3,0,0)
@@ -221,6 +225,13 @@ export function yardageMap(canvas){
    dot(0,0,2.6,'#fff')
    if(target)dot(x,y,2.8,'#fff66b')
    dot(ball.x*zoom,ball.z*zoom,3.6,'white')
+   if(options)for(const [q,letter,color] of [[options.layup,'L','#d6f0bd'],[options.attack,'A','#ffcf56']]){
+     if(!q)continue
+     const x=q.x*zoom,y=q.z*zoom
+     dot(x,y,7,color)
+     c.save();c.textAlign='center';c.textBaseline='middle'
+     c.font='800 9px '+labelFace;c.fillStyle='#102724';c.fillText(letter,x,y+.7);c.restore()
+   }
    c.restore()
    // A separate magnifier prevents long tee shots reducing the true
    // dispersion ellipse to a dot. Both views use the same hazards.
