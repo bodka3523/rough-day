@@ -1,0 +1,84 @@
+/* Render transitions use the title screen’s amber cut and a single baseline.
+   flyover.css is lazy loaded; keep the selectors local and order-independent. */
+#holeLoading,#holeFlyover,#renderRecovery{
+  --rd-amber:#ffcf56;--rd-pine:#0b221d;--rd-cream:#fffdf3;
+  font-family:var(--rd-ui);color:var(--rd-cream)
+}
+#holeLoading{display:none}
+/* Listen for the engine's first good frame, not a guessed load time. */
+body:has(> #playing:not([hidden])):not(:has(> canvas[data-course-frame],> #renderRecovery)) #holeLoading{
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  position:fixed;inset:0;z-index:22;pointer-events:none;
+  background:var(--rd-pine);font-size:clamp(20px,2.2vw,34px);font-weight:740;letter-spacing:-.035em
+}
+#holeLoading::before{
+  content:"";width:.32em;height:1em;background:var(--rd-amber);transform:skew(-10deg);
+  box-shadow:-.48em 0 #ffcf5666,-.96em 0 #ffcf5622
+}
+@media(prefers-reduced-motion:no-preference){
+  #holeLoading::before{animation:rdLoad 1s ease-in-out infinite alternate}
+  @keyframes rdLoad{to{box-shadow:-.48em 0 #ffcf56cc,-.96em 0 #ffcf5699}}
+}
+body #holeFlyover{
+  padding:0 5vw max(6vh,24px);color:var(--rd-cream);text-shadow:0 2px 8px #07191055
+}
+body #holeFlyover::before{
+  background:linear-gradient(0deg,#021311ee 0%,#031613aa 14%,transparent 43%)
+}
+#holeFlyover .flyCaption div{
+  font:730 clamp(13px,1.14vw,20px)/1.25 var(--rd-ui);
+  text-transform:uppercase;letter-spacing:.075em;color:var(--rd-amber);gap:.85em
+}
+#holeFlyover .flyCaption i{
+  width:2px;height:.85em;border-radius:0;transform:skew(-10deg);background:currentColor;opacity:.75
+}
+#holeFlyover .flyCaption strong{
+  font:810 clamp(32px,5.15vw,88px)/1 var(--rd-ui);letter-spacing:-.052em;margin-top:.16em
+}
+#holeFlyover #skipFlyover,#renderRecovery a{
+  position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:1em;
+  border:0;border-radius:0;padding:0 1.34em;min-height:clamp(44px,5.7vh,62px);
+  font:680 clamp(16px,1.22vw,21px)/1.2 var(--rd-ui);letter-spacing:-.02em;
+  color:var(--rd-cream);background:none;text-shadow:none
+}
+#holeFlyover #skipFlyover::before,#renderRecovery a::before{
+  content:"";position:absolute;inset:0;z-index:-1;transform:skew(-10deg);
+  background:#081c18cc;border:1px solid #fffdf38c
+}
+#holeFlyover #skipFlyover span{font-size:0}
+#holeFlyover #skipFlyover span::after{
+  content:"";display:block;width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;
+  transform:rotate(45deg)
+}
+#holeFlyover #skipFlyover:is(:focus-visible,:hover),#renderRecovery a{color:var(--rd-pine)}
+#holeFlyover #skipFlyover:is(:focus-visible,:hover)::before,#renderRecovery a::before{
+  background:var(--rd-amber);border-color:transparent
+}
+#holeFlyover #skipFlyover:focus-visible,#renderRecovery a:focus-visible{outline:none}
+#holeFlyover #skipFlyover:focus-visible::before,#renderRecovery a:focus-visible::before{
+  outline:2px solid var(--rd-cream);outline-offset:3px
+}
+#holeFlyover .flyProgress{background:var(--rd-amber)}
+body #renderRecovery{
+  z-index:32;background:var(--rd-pine);border-color:var(--rd-amber);color:var(--rd-cream);
+  gap:24px;padding:clamp(24px,3vw,40px);width:min(434px,91vw);max-height:94vh;overflow:auto;
+  box-shadow:0 12px 48px #041614a8
+}
+#renderRecovery span{font:560 clamp(18px,1.6vw,22px)/1.4 var(--rd-ui);letter-spacing:-.02em}
+#renderRecovery a{margin-left:5px}
+#renderRecovery a:hover::before{background:var(--rd-cream)}
+@media(max-width:620px),(max-height:440px){
+  body #holeFlyover::before{background:linear-gradient(0deg,#021311f5,#031613bb 19%,transparent 57%)}
+  #holeFlyover .flyCaption strong{font-size:clamp(26px,7.7vw,38px);margin-top:6px}
+  #holeFlyover .flyCaption div{font-size:12px;gap:.66em;letter-spacing:.045em}
+  #holeFlyover #skipFlyover{padding:0 14px;gap:11px;margin-right:4px}
+}
+@media(max-width:365px){
+  #holeFlyover .flyCaption div{font-size:11px;gap:.5em}
+  #holeFlyover #skipFlyover{padding:0 12px}
+}
+/* A module that never started has no playable controls. Keep the menu exit. */
+body:has(> #renderRecovery):not(:has(> canvas[data-course-frame])) #playing > :not(#toMenu){visibility:hidden}
+body:has(> #renderRecovery):not(:has(> canvas[data-course-frame])) #playing #toMenu{
+  top:var(--edge);left:var(--edge);right:auto
+}

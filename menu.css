@@ -1,0 +1,246 @@
+/* The course cover and scorecard share the type and ink of the playing HUD. */
+:root{--paper:#f7f5ea;--ink:#102e28;--accent:#ddf5a9}
+body.loading{background:var(--ink)}
+#instructions{--pad:clamp(24px,5.6vw,120px)}
+#clubhouse a,#playing a{text-decoration:none}
+.major{display:inline-flex;align-items:center;justify-content:center;gap:32px;padding:0 26px;min-height:56px;border-radius:6px;font-size:17px;font-weight:600;background:var(--accent);color:#102e28;transition:background .16s}
+.major span{font:26px/1 Arial}
+.major:hover,#again:hover{background:#edffd2}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#instructions{width:min(460px,92vw);border:0;padding:36px;border-radius:10px;background:var(--paper);color:var(--ink);font-size:15px}
+#instructions::backdrop{background:#051d19b8}
+#instructions button{float:right;color:var(--ink);font-size:24px}
+#instructions dl{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;border-block:1px solid #ced8cd;padding:16px 0}
+#instructions dt{font-weight:700}
+#instructions dd{margin:0}
+#instructions li{margin:6px 0}
+#toMenu{position:absolute;top:var(--edge);right:calc(var(--edge) + 158px);padding:8px 14px;border-radius:20px;color:var(--paper);background:var(--glass);font:600 13px var(--rd-ui)}
+#toMenu:hover{color:var(--accent)}
+#roundStatus{background:#183c35f2;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600}
+#running{color:var(--accent)}
+@media(max-width:820px){
+ .major{padding:0 16px;min-height:47px;gap:16px;font-size:15px}
+ .endActions{gap:6px}
+}
+@media(max-width:510px){
+ #toMenu{top:calc(var(--edge) + 100px);left:var(--edge);right:auto}
+}
+
+/* Results: one pine scoreboard, matching the title's angled gold selection. */
+#playing:has(#done:not([hidden])) > :not(#done){visibility:hidden;pointer-events:none}
+#done{
+ --sun:#ffcf56;--ivory:#fffdf3;--quiet:#bfd0c9;--rule:#ffffff30;
+ position:absolute;inset:auto auto min(5dvh,52px) 50%;transform:translateX(-50%);z-index:4;
+ width:min(760px,calc(100vw - 24px));max-height:90dvh;
+ overflow:auto;overscroll-behavior:contain;
+ padding:clamp(15px,2vw,27px) clamp(13px,3.5vw,36px);
+ background:linear-gradient(117deg,#113a33,#0a2421 75%);color:var(--ivory);
+ border:0;border-radius:0;box-shadow:0 16px 54px #04130966,0 0 0 150vmax #081b163d;
+ font:550 14px/1.25 var(--rd-ui);text-align:left;font-variant-numeric:tabular-nums;
+}
+#done[data-mode=practice]{width:min(480px,calc(100vw - 24px))}
+#done :is(.scoreMast,.cardHeading,.scoreHero,.upNext,.endActions){display:flex;align-items:center;justify-content:space-between;gap:10px}
+#done .scoreMast{padding-bottom:14px;border-bottom:1px solid var(--rule)}
+#done .scoreMark{font:950 italic 18px/1 system-ui;letter-spacing:-.05em;text-transform:uppercase;white-space:nowrap}
+#done .scoreMark>span{color:var(--sun)}
+#done :is(#summary,#roundReadTitle,.cardHeading,.upNext small){font:700 11px/1.2 var(--rd-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--quiet);margin:0}
+#done #summary{text-align:right}
+#done .scoreHero{padding:clamp(16px,3dvh,26px) 0}
+#done #finishHoleName{display:block;font-size:16px;font-weight:650}
+#done #score{font:950 italic clamp(35px,5vw,60px)/.98 system-ui;letter-spacing:-.055em;margin:5px 0 9px;text-transform:uppercase;text-wrap:balance}
+#done #result{font:540 14px/1.35 var(--rd-ui);margin:0;color:var(--quiet);text-wrap:balance}
+#done .roundRead{min-width:fit-content;text-align:right;display:grid;gap:4px}
+#done #roundReadValue{color:var(--sun);font:850 clamp(34px,4.5vw,50px)/1 var(--rd-ui);letter-spacing:-.04em}
+#done #roundReadStrokes{font-size:14px}
+#done #card .cardHeading{margin-bottom:8px}
+#done .cardHeading span{color:var(--ivory)}
+#done #card table{border-collapse:collapse;table-layout:fixed;width:100%}
+#done #card :is(th,td){text-align:center;font-size:15px;font-weight:530;padding:0;height:32px;border-block:1px solid var(--rule)}
+#done #card th:first-child{text-align:left;width:15%;font-weight:650}
+#done #card tr>:last-child{width:14%;font-weight:750;border-left:1px solid var(--rule)}
+#done #card tr:first-child th{font-weight:720}
+#done #card tr:nth-child(2)>*,#done #card .future{color:var(--quiet)}
+#done #card tr:nth-child(3)>*{height:43px}
+#done #card .current{background:#ffffff13}
+#done #card tr:first-child .current{color:var(--sun);box-shadow:inset 0 2px var(--sun)}
+#done .strokeMark{position:relative;display:inline-grid;place-items:center;width:min(7vw,31px);aspect-ratio:1;font-weight:760;line-height:1}
+#done .strokeMark:is(.under,.over)::after,#done .strokeMark.double::before{position:absolute;inset:2px;content:'';border:1px solid currentColor;border-radius:inherit}
+#done .strokeMark.under{color:var(--sun);border-radius:50%}
+#done .strokeMark.over{color:#ffbda4}
+#done .strokeMark.double::before{inset:0}
+#done .upNext{padding:15px 0;color:var(--quiet)}
+#done .upNext span{display:block;margin-top:3px;color:var(--ivory);font-size:18px;font-weight:680}
+#done .endActions{border-top:1px solid var(--rule);padding-top:16px;gap:24px}
+#done .endActions :is(a,button){display:inline-flex;align-items:center;justify-content:center;color:var(--ivory);min-height:44px;text-decoration:none;font:620 14px var(--rd-ui);letter-spacing:-.018em}
+#done #exitHole{margin-right:auto}
+#done #again,#done #nextHole{background:none;padding:0;border-radius:0}
+#done #nextHole,#done[data-mode=practice] #again{
+ position:relative;isolation:isolate;padding:0 21px;min-height:50px;font-size:17px;font-weight:730;
+ margin-inline:5px;color:#10251f;gap:20px
+}
+#done #nextHole::before,#done[data-mode=practice] #again::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--sun);transform:skewX(-10deg)}
+#done #nextHole::after{content:'';width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}
+#done #nextHole:hover::before,#done[data-mode=practice] #again:hover::before{background:var(--ivory)}
+#done #exitHole:hover,#done[data-mode=round] #again:hover{color:var(--sun)}
+#done .endActions :focus-visible{outline:2px solid var(--ivory);outline-offset:3px}
+@media(max-width:650px){
+ #done{bottom:10px;max-height:calc(100dvh - 20px)}
+ #done .scoreMast{padding-bottom:11px}
+ #done .scoreMark{font-size:15px}
+ #done :is(#summary,#roundReadTitle,.cardHeading,.upNext small){font-size:10px;letter-spacing:.055em}
+ #done :is(#result,#roundReadStrokes,.upNext){font-size:12px}
+ #done #score{font-size:clamp(28px,8.5vw,42px)}
+ #done #finishHoleName,#done .upNext span{font-size:15px}
+ #done #card :is(th,td){font-size:clamp(11px,3vw,14px);height:28px}
+ #done #card th:first-child{width:17%}
+ #done #card tr:first-child th:last-child{font-size:10px}
+ #done #card tr:nth-child(3)>*{height:35px}
+ #done .strokeMark{width:min(calc(100% - 2px),26px)}
+ #done .strokeMark:not(.double)::after{inset:0}
+ #done .upNext{padding:11px 0}
+ #done .endActions {gap:8px}
+ #done .endActions :is(a,button){font-size:13px}
+ #done #nextHole,#done[data-mode=practice] #again{min-height:44px;font-size:15px;padding-inline:14px;gap:12px}
+ #done[data-mode=round] .endActions{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding-top:12px}
+ #done[data-mode=round] #exitHole{margin:0}
+ #done #nextHole{grid-area:1/1/2/3}
+ #done[data-mode=round]{padding-bottom:6px}
+}
+@media(max-height:505px){
+ #done{bottom:8px;max-height:calc(100dvh - 16px);padding-block:8px}
+ #done .scoreMast,#done .cardHeading{display:none}
+ #done .scoreHero,#done .upNext{padding:5px 0}
+ #done #score{font-size:26px;margin:1px 0 2px}
+ #done #roundReadValue{font-size:28px}
+ #done #card :is(th,td){height:23px;font-size:12px}
+ #done #card tr:nth-child(3)>*{height:32px}
+ #done #card .upNext small{display:inline;margin-right:10px}
+ #done .upNext span{display:inline;font-size:14px}
+ #done .endActions{padding-top:7px}
+ #done #nextHole{min-height:44px}
+}
+
+#renderRecovery{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:20;
+ display:grid;gap:14px;justify-items:start;width:min(400px,calc(100vw - 30px));padding:22px;
+ background:#f3efe3;color:#172f2a;border-top:3px solid #3c5c47;box-shadow:0 12px 40px #071a1690}
+#renderRecovery a{display:inline-block;padding:9px 14px;background:#20433a;color:#fcfaf1;text-decoration:none}
+
+
+/* Title screen: the hole is the backdrop, not another panel. */
+#clubhouse {
+  --sun:#ffcf56;--ivory:#fffdf3;
+  position:fixed;inset:0;overflow:auto;color:var(--ivory);background:#0f261f;
+}
+.courseCover {
+  position:relative;isolation:isolate;min-height:100%;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:clamp(36px,8vh,96px) 7vw;
+}
+#courseArt,.courseCover::after {position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:79% 50%}
+.courseCover::after {
+  content:"";background:
+    linear-gradient(90deg,rgba(4,18,15,.84),rgba(5,23,20,.6) 22%,rgba(5,26,24,.12) 52%,transparent 70%),
+    linear-gradient(0deg,rgba(2,16,17,.84),transparent 29%);
+}
+.startScreen {width:fit-content}
+#clubhouse h1 {width:clamp(250px,min(32vw,55vh),660px);margin:0 0 clamp(36px,7vh,90px)}
+#clubhouse h1 svg {display:block;filter:drop-shadow(0 3px 6px #0e2a201f)}
+.startChoices {
+  display:grid;gap:3px;
+  width:clamp(244px,min(24vw,44vh),480px);
+  margin-left:1.3vw;
+}
+.startChoices > * {
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;
+  padding:0 .9em;font:680 clamp(21px,min(1.95vw,3.25vh),37px)/1.15 var(--rd-ui);
+  letter-spacing:-.028em;min-height:clamp(48px,7vh,84px);
+  text-align:left;
+}
+#clubhouse .startChoices > * {color:var(--choiceInk,var(--ivory));text-shadow:var(--choiceShadow,0 1px 5px #081c1899)}
+.startChoices > *::before {
+  background:var(--choiceFill,transparent);
+  content:"";position:absolute;inset:0;z-index:-1;transform:skew(-10deg);
+}
+.startChoices > *::after {
+  content:"";width:.38em;height:.38em;border:solid currentColor;border-width:.1em .1em 0 0;transform:rotate(45deg);opacity:var(--choiceArrow,0);
+}
+/* Keyboard focus takes priority over a resting pointer. */
+.startChoices > :focus-visible,
+.startChoices:not(:has(:focus-visible)) > :hover,
+.startChoices:not(:has(> :is(:focus-visible,:hover))) #playFull {
+  --choiceInk:#10251f;--choiceFill:var(--sun);--choiceShadow:none;--choiceArrow:1;
+}
+#clubhouse :focus-visible {outline:2px solid var(--ivory);outline-offset:4px}
+#clubhouse .startChoices > :focus-visible {outline:none}
+.startChoices > :focus-visible::before {outline:2px solid var(--ivory);outline-offset:2px}
+.venue {position:absolute;bottom:6%;right:4.5%;text-align:right;text-shadow:0 1px 5px #041c17b3}
+.venue>span {font:670 clamp(20px,1.7vw,32px)/1.1 var(--rd-ui);letter-spacing:-.025em}
+.courseInfo {display:flex;align-items:center;justify-content:end;font-size:clamp(13px,.98vw,18px);gap:.62em;margin-top:.45em}
+.courseInfo span+span::before {content:"·";padding-right:.62em}
+
+#practiceSheet {
+  --pine:#173f35;--brass:#865c27;--muted:#506357;--rule:#b9beb1;
+  --tee:12% minmax(0,1fr) 12% 18% 10%;
+  color:var(--pine);background:var(--paper);
+  width:min(500px,96vw);max-width:96vw;max-height:96dvh;border:0;
+  padding:14px clamp(14px,4vw,32px) 24px;overflow:auto;
+}
+#practiceSheet::backdrop {background:#081b18bf;backdrop-filter:blur(4px)}
+#practiceSheet form {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#practiceTitle {font:500 clamp(28px,3.2vw,40px)/1 var(--rd-display);letter-spacing:-.03em;margin:0}
+#practiceSheet button {color:var(--pine);font-size:24px;height:44px;width:44px;margin-right:-10px}
+#practiceSheet :focus-visible {outline:2px solid var(--brass);outline-offset:2px}
+.teeColumns,.holeLink {display:grid;grid-template-columns:var(--tee);align-items:center}
+.teeColumns {
+  color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.095em;
+  padding-block:10px;border-top:1px solid var(--pine);border-bottom:1px solid var(--rule);
+}
+#holes {border-bottom:1px solid var(--pine)}
+.holeLink {color:var(--pine);font-size:15px;min-height:clamp(46px,7.2vh,60px)}
+.holeLink+.holeLink {border-top:1px solid #d1d3c7}
+.holeLink span:first-child {color:var(--brass);font-weight:600}
+.holeLink span:nth-child(2) {font:500 clamp(17px,4vw,21px)/1.2 var(--rd-display);letter-spacing:-.02em}
+#practiceSheet span:nth-child(n+3) {text-align:right}
+.holeLink::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;justify-self:end;transform:rotate(45deg);margin-right:5px}
+.holeLink:is(:hover,:focus-visible),#practiceSheet button:hover {background:#e5e9db}
+@media(max-aspect-ratio:1/1) {
+  .courseCover {padding:12vh 8vw 36px;justify-content:end;gap:clamp(30px,6vh,80px)}
+  .courseCover::after {background:linear-gradient(0deg,#061a17f5,#051913ad 34%,#081b182b 65%,transparent)}
+  #clubhouse h1 {width:clamp(216px,65vw,448px);margin-bottom:clamp(24px,4.6vh,58px)}
+  .startChoices {width:min(76vw,350px);margin-left:4px}
+  .startChoices > * {font-size:clamp(19px,5vw,28px)}
+  .venue {position:static;text-align:left}
+  .courseInfo {justify-content:start}
+}
+@media(max-height:540px) and (min-aspect-ratio:1/1) {
+  .courseCover {padding-block:16px}
+  #clubhouse h1 {width:clamp(169px,42vh,222px);margin-bottom:16px}
+  .startChoices {width:200px}
+  .startChoices > * {font-size:17px;min-height:44px}
+  .venue>span {font-size:16px}
+  .courseInfo {font-size:11px}
+}
+@media (max-width:490px) and (min-aspect-ratio:1/1) {
+  .courseInfo {display:grid;margin-top:5px;gap:2px}
+  .courseInfo span+span::before {content:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .startChoices > :focus-visible::after {animation:showCue .16s ease-out}
+  @keyframes showCue {from {transform:translateX(-.3em) rotate(45deg)}}
+}
+
+#done #card table + table{margin-top:10px}
+#clubhouse h1{width:clamp(190px,min(30vw,46vh),580px);margin-bottom:clamp(16px,4vh,48px)}
+.startChoices{width:clamp(245px,min(27vw,48vh),490px)}
+.startChoices > *{min-height:clamp(38px,6.7vh,76px)}
+#practiceSheet form{position:sticky;top:-2px;z-index:1;background:inherit}
+@media (min-width:850px){
+ #clubhouse #practiceSheet{width:min(94vw,1010px);--tee:11% minmax(0,1fr) 12% 18% 8%}
+ #holes{display:grid;grid-template-rows:repeat(9,auto);grid-auto-flow:column;grid-template-columns:1fr 1fr;column-gap:40px}
+ #practiceSheet .holeLink:nth-child(10){border-top:none}
+ .teeHead{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+ .holeLink{min-height:clamp(40px,6.5vh,60px)}
+}
+@media (max-height:550px){#clubhouse h1{width:min(36vh,200px);margin-bottom:10px}.startChoices>*{min-height:34px}}
+
+@media(max-width:849.98px){.teeHead>:last-child{display:none}}

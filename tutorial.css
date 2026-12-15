@@ -1,0 +1,94 @@
+/* Title-screen dialogs. Keep every token local: the HUD uses its own palette. */
+#practiceSheet, #instructions {
+  --sun:#ffcf56; --ivory:#fffdf3; --muted:#b7cbc4; --rule:#ffffff29; --dark:#10251f;
+  box-sizing:border-box; border:0; border-radius:0;
+  width:min(556px,96vw); max-width:96vw; max-height:96dvh; overflow:auto;
+  padding:18px clamp(14px,4vw,30px) 22px; color-scheme:dark;
+  background:linear-gradient(125deg,#13342e,#101f1e 72%); color:var(--ivory);
+  font:15px/1.45 var(--rd-ui); box-shadow:0 24px 84px #02141088;
+}
+#practiceSheet::backdrop, #instructions::backdrop { background:#051612a8; backdrop-filter:blur(6px) }
+#practiceSheet form, #instructions .lessonTop, #instructions .lessonEnd { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 }
+#practiceTitle, #instructions h2 {
+  font:italic 900 clamp(24px,5vw,32px)/1.1 var(--rd-ui); text-transform:uppercase;
+  letter-spacing:-.045em; margin:0; color:var(--ivory);
+}
+#practiceTitle::before, #instructions h2::before {
+  content:""; display:inline-block; height:.77em; width:.22em;
+  background:var(--sun); transform:skew(-11deg); margin:0 .32em 0 .1em;
+}
+#practiceSheet form button, #instructions form button {
+  flex:none; color:var(--ivory); font:400 26px/1 var(--rd-ui);
+  width:44px; height:44px; margin-right:-8px;
+}
+#practiceSheet :focus-visible, #instructions :is(button,a):focus-visible { outline:2px solid var(--ivory); outline-offset:2px }
+#practiceSheet form button:hover, #instructions button:hover { background:#ffffff17 }
+
+/* Practice reuses the title's slanted selection bar. */
+#practiceSheet { --tee:13% minmax(0,1fr) 12% 18% 9% }
+#practiceSheet .teeColumns, #practiceSheet .holeLink { padding-inline:12px; font-variant-numeric:tabular-nums }
+#practiceSheet .teeColumns { margin-top:12px; border-block:1px solid var(--rule); color:var(--muted) }
+#practiceSheet #holes { border-bottom:1px solid var(--rule) }
+#practiceSheet .holeLink { position:relative; isolation:isolate; color:var(--ivory); min-height:clamp(44px,7dvh,58px); background:none }
+#practiceSheet .holeLink+.holeLink { border-top:1px solid var(--rule) }
+#practiceSheet .holeLink span:first-child { font:italic 850 20px/1 var(--rd-ui); letter-spacing:-.04em }
+#practiceSheet .holeLink span:nth-child(2) { font:650 clamp(15px,4vw,18px)/1.2 var(--rd-ui) }
+#practiceSheet .holeLink:is(:focus-visible,:active),
+#practiceSheet:not(:has(:focus-visible)) .holeLink:hover { color:var(--dark); --selection:var(--sun); --sun-text:var(--dark); outline:none }
+#practiceSheet .holeLink::before {
+  content:""; position:absolute; inset:1px 0; transform:skew(-10deg); z-index:-1; background:var(--selection,transparent);
+}
+#practiceSheet .holeLink span:first-child { color:var(--sun-text,var(--sun)) }
+
+/* Compact drill pages. */
+#instructions h3 { font:730 clamp(26px,6vw,33px)/1.1 var(--rd-ui); letter-spacing:-.025em; margin:20px 0 8px }
+#instructions p { margin:8px 0 14px }
+#instructions button {
+  box-sizing:border-box; float:none; font:600 14px/1.3 var(--rd-ui);
+  min-height:44px; border:0; padding:4px; border-radius:0; touch-action:manipulation;
+  color:var(--ivory); background:transparent; cursor:pointer;
+}
+#instructions .lessonSteps, #instructions .choices { display:grid; grid-template-columns:repeat(4,1fr); border-block:1px solid var(--rule) }
+#instructions .lessonSteps button { font-variant-numeric:tabular-nums }
+#instructions .lessonSteps button[aria-pressed=true] { color:var(--sun); box-shadow:inset 0 -3px var(--sun) }
+#instructions .choices { grid-template-columns:repeat(3,1fr); border:1px solid var(--rule); border-top:0 }
+#instructions .choices button+button { border-left:1px solid var(--rule) }
+#instructions .choices button[aria-pressed=true] { background:var(--sun); color:var(--dark) }
+#instructions .lessonBoard, #instructions #rehearse {
+  display:flex; align-items:center; justify-content:center; min-height:130px; gap:4%;
+  background:#1c473d; color:var(--ivory); width:100%; padding:12px 5%; box-sizing:border-box;
+}
+#instructions .lessonBoard svg { width:48%; flex:none }
+#instructions .lessonBoard strong, #instructions #rehearse strong { display:block; color:var(--sun); font-size:19px; margin-bottom:4px }
+#instructions #rehearse { min-height:180px; text-align:left }
+#instructions #rehearse canvas { width:min(48%,165px); height:auto }
+#instructions #rehearse > span { width:50% }
+#instructions .answer { font-weight:550; min-height:2.9em; margin:10px 0 4px }
+#instructions .keys, #instructions .lessonHelp { font-size:13px; color:var(--muted) }
+#instructions .lessonHelp { text-align:center; margin-top:14px; font-size:12px }
+#instructions .lessonEnd { margin-top:14px; padding-top:14px; border-top:1px solid var(--rule) }
+#instructions a { display:flex; align-items:center; min-height:44px; font-weight:600; color:var(--ivory); text-underline-offset:4px; text-decoration-color:var(--sun) }
+#instructions #advanceLesson { padding:8px 24px; background:var(--sun); color:var(--dark); font-weight:750; clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%) }
+#instructions #advanceLesson:hover, #instructions #advanceLesson:focus-visible { background:var(--ivory); text-decoration:underline }
+#instructions #rehearse:hover { background:#24594c }
+@keyframes tutorialSlope { to { stroke-dashoffset:20 } }
+@media(prefers-reduced-motion:no-preference){ #instructions .slopeDots { animation:tutorialSlope 1.2s linear infinite } }
+@media(max-width:480px), (max-height:680px){
+  #instructions { font-size:14px; padding-block:4px 10px }
+  #instructions h3 { margin:12px 0 5px; font-size:25px }
+  #instructions p { margin:5px 0 9px }
+  #instructions .lessonSteps button { font-size:12px; padding:1px }
+  #instructions .lessonBoard { min-height:105px; font-size:13px; gap:2%; padding:10px }
+  #instructions .lessonBoard strong, #instructions #rehearse strong { font-size:16px }
+  #instructions #rehearse { min-height:135px }
+  #instructions .lessonHelp { font-size:11px; margin-top:6px }
+  #instructions .lessonEnd { margin-top:8px; padding-top:8px }
+}
+#instructions .lessonSteps { margin-top:12px }
+@media(max-width:480px), (max-height:680px) {
+  #practiceSheet { padding-block:4px 12px; --tee:13% minmax(0,1fr) 12% 22% 9% }
+  #practiceSheet .teeColumns, #instructions .lessonSteps { margin-top:4px }
+  #practiceSheet .teeColumns, #practiceSheet .holeLink { padding-inline:6px }
+  #practiceSheet .holeLink span:first-child { font-size:17px }
+  #practiceSheet .holeLink { font-size:14px }
+}

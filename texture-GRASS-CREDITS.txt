@@ -1,0 +1,1 @@
+Grass005 color and OpenGL normal maps by ambientCG, https://ambientcg.com/view?id=Grass005. Released under Creative Commons CC0 1.0: https://docs.ambientcg.com/license/ . Resized to 768 pixels and JPEG recompressed for the local game.

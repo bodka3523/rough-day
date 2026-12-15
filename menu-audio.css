@@ -1,0 +1,9 @@
+#clubhouseSound {
+  position:absolute;right:clamp(18px,4.5vw,128px);top:clamp(14px,4vh,68px);
+  width:48px;height:48px;display:grid;place-items:center;
+  border-radius:50%;background:#09251eb8;color:#fffdf4;
+}
+#clubhouseSound svg {width:22px;height:22px}
+#clubhouseSound:hover {background:#09251e;color:var(--sun)}
+#clubhouseSound[aria-pressed=true] .muted,
+#clubhouseSound[aria-pressed=false] .waves {display:none}

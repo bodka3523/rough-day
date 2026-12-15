@@ -1,0 +1,37 @@
+/* Explicit choice after the stroke is already counted. No blocking overlay. */
+#playing #notice:has(#waterChoices) {
+  --relief-accent:#f4cc70;
+  z-index:25;top:12%;left:50%;transform:translateX(-50%);
+  width:min(310px,calc(100vw - 20px));max-width:none;
+  color:#fcf6e6;background:#101e1bf7;
+  padding:8px 10px 10px;
+  border:1px solid #e5ca8b55;
+  border-inline-start:3px solid var(--relief-accent);
+  border-radius:4px;
+  box-shadow:0 6px 24px #0006;
+  text-align:start;
+  font-weight:590;
+}
+#waterChoices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px}
+#playing #waterChoices button {
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;
+  min-height:44px;padding:5px 8px;
+  border:1px solid transparent;border-radius:3px;
+  font:700 13px/1.1 var(--rd-ui);text-align:start;
+  pointer-events:auto;touch-action:manipulation;
+}
+#playing #takeDrop {color:#15211d;background:var(--relief-accent)}
+#playing #takeDrop:hover {background:#ffdfa0}
+#playing #stayHere {color:#fcf6e6;background:#ffffff0d;border-color:#e5ca8b66}
+#playing #stayHere:hover {background:#ffffff20}
+#waterChoices .relief-detail {font-size:11px;font-weight:560}
+#waterChoices button:focus-visible {outline:2px solid #fff3d0;outline-offset:2px}
+@media(max-width:960px) and (min-width:511px){
+ #playing #notice:has(#waterChoices) {top:calc(var(--edge) + 113px);left:var(--edge);width:238px;transform:none}
+}
+@media(max-width:510px){
+ #playing #notice:has(#waterChoices) {top:153px;left:8px;transform:none;width:min(249px,calc(100vw - 16px));font-size:12px}
+}
+@media(max-height:480px) and (min-width:511px) and (max-width:960px){
+ #playing #notice:has(#waterChoices) {top:calc(var(--edge) + 100px);left:50%;transform:translateX(-50%);width:228px;font-size:12px}
+}
