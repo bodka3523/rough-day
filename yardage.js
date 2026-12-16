@@ -1,3 +1,4 @@
+import {traceOutlook} from './shot-outlook.js'
 import {radius,greenEdge,sand,access,halfWidth,shore,islet} from './course.js'
 
 import {hole,island17} from './holes.js'
@@ -159,7 +160,7 @@ export function yardageMap(canvas){
  const routed=hole&&!island17,art=routed?routeArt():courseArt(),c=canvas.getContext('2d')
  const w=216,h=172
  canvas.width=w*3;canvas.height=h*3
- return (ball,target,aim,spread,trail,options=null)=>{
+ return (ball,target,aim,spread,trail,options=null,outlook=null)=>{
    const focus=target||ball
    // Keep the most recent stretch of flight in frame during the approach.
    const tail=trail.length?trail[Math.floor((trail.length-1)*.75)]:focus
@@ -175,7 +176,7 @@ export function yardageMap(canvas){
        l=Math.min(l,p.x);r=Math.max(r,p.x);t=Math.min(t,p.z);b=Math.max(b,p.z)
      }
      if(b>hole.yards-6){t=Math.min(t,-48);b=Math.max(b,hole.yards+29)}
-     for(const q of [options?.layup,options?.attack]){
+     for(const q of [options?.layup,options?.attack,outlook?.carry,outlook?.end]){
        if(!q)continue
        l=Math.min(l,q.x-8);r=Math.max(r,q.x+8);t=Math.min(t,q.z-12);b=Math.max(b,q.z+8)
      }
@@ -223,6 +224,10 @@ export function yardageMap(canvas){
      c.lineWidth=1.4;c.strokeStyle='#163b30';c.stroke()
    }
    dot(0,0,2.6,'#fff')
+   if(outlook){
+     const scaled=q=>({x:q.x*zoom,y:q.z*zoom})
+     traceOutlook(c,outlook,{x,y},scaled(outlook.carry),scaled(outlook.end))
+   }
    if(target)dot(x,y,2.8,'#fff66b')
    dot(ball.x*zoom,ball.z*zoom,3.6,'white')
    if(options)for(const [q,letter,color] of [[options.layup,'L','#d6f0bd'],[options.attack,'A','#ffcf56']]){
@@ -249,13 +254,18 @@ export function yardageMap(canvas){
      }
      dot(0,0,1.8,'#fff')
      if(target){
-       c.translate(focus.x,focus.z);c.rotate(aim)
+       c.save();c.translate(focus.x,focus.z);c.rotate(aim)
        const radius=Math.max(2,spread)
        c.beginPath();c.ellipse(0,0,radius*.68,radius,0,0,Math.PI*2)
        c.fillStyle='#fff97350';c.fill()
        c.lineWidth=2.1;c.strokeStyle='#163f32';c.stroke()
        c.lineWidth=1;c.strokeStyle='#fff66b';c.stroke()
-       dot(0,0,1.6,'#fff66b')
+       c.restore()
+       if(outlook){
+         const map=q=>({x:q.x,y:q.z})
+         traceOutlook(c,outlook,map(focus),map(outlook.carry),map(outlook.end),.7)
+       }
+       dot(focus.x,focus.z,1.6,'#fff66b')
      }else dot(focus.x,focus.z,2,'#fff')
      c.restore()
      c.beginPath();c.arc(ox,oy,52,0,Math.PI*2)
@@ -263,7 +273,7 @@ export function yardageMap(canvas){
      const now=out(focus.x,focus.z)?'Out of bounds':routedLie(focus.x,focus.z)
      c.save();c.textAlign='center';c.fillStyle='#fffef3'
      c.font='600 12px '+labelFace
-     c.fillText(target?now:'Tracking',ox,150)
+     c.fillText(target?(outlook?.risk?outlook.risk+' risk':outlook?.result||now):'Tracking',ox,150)
      c.restore()
    }
    const yards=zoom>=4?5:zoom>=2?10:zoom>=1?20:zoom>=.45?50:100

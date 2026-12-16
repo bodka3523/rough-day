@@ -2,7 +2,7 @@ import {sweepRoll,sweepHop,stepCup} from './cup-physics.js'
 import {driftFactor} from './breeze.js'
 import {island17} from './holes.js'
 import {groundHeight,routedLie} from './routing.js'
-import {clubs,lofts,plan as bagPlan,resistance as bagResistance} from './bag.js'
+import {clubs,lofts,bunkerCarryFactor,plan as bagPlan,resistance as bagResistance} from './bag.js'
 export {clubs}
 const islandClubs=new Set(['9 Iron','Pitching wedge','Sand wedge','Putter'])
 // The original hole keeps its established shot envelope with the original
@@ -16,7 +16,8 @@ export function plan(club,power,aim,wind,ground,error=0,side=0){
    return {dx,dz,time,d,spread,soft}
  }
  let putt=club==='Putter',bunker=ground==='Bunker',rough=ground==='Rough'
- let factor=bunker?(club==='Sand wedge'?.72:.45):rough?.84:1
+ // Only airborne bunker carry changes. Keep the original putter pace and sand release.
+ const factor=bunker?(putt?.45:bunkerCarryFactor):rough?.84:1
  let spread=putt?.004:bunker?.094:.022
  let d=clubs[club]*power*factor*(1+error*spread),angle=aim+side*spread*.68
  let time=putt?0:Math.sqrt(d)*(club==='Sand wedge'||bunker?.62:club==='9 Iron'?.43:.49)

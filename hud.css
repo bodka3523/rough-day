@@ -248,3 +248,23 @@ button:focus-visible,select:focus-visible{outline:2px solid #eaf2d3;outline-offs
   #range button {font-size:11px}
   #notice,#skip {padding:4px 7px;top:110px;left:8px;bottom:auto;width:187px;font-size:11px;transform:none}
 }
+
+/* Reuse the strike footprint, not the strike action, during ball playback. */
+#playing aside #hurry {
+  position:absolute;inset:0;z-index:1;border:2px solid var(--amber);
+  background:var(--hud);color:var(--amber);border-radius:50%;
+  display:grid;place-content:center;gap:2px;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+#hurry:not([hidden]) + #hit {visibility:hidden}
+#hurry small {margin:0;color:inherit;font:650 11px/1.15 var(--rd-ui);letter-spacing:0}
+#hurry b {font:750 19px/1 var(--rd-ui)}
+#hurry b::before {content:"";display:inline-block;width:14px;height:10px;margin-right:4px;background:currentColor;clip-path:polygon(0 0,50% 50%,50% 0,100% 50%,50% 100%,50% 50%,0 100%)}
+#playing aside #hurry[aria-pressed=true] {background:var(--amber);color:#10201c}
+@media (max-width:510px) and (orientation:portrait), (max-width:459px), (max-width:510px) and (min-height:421px) {
+  #playing aside #hurry {display:flex;align-items:center;justify-content:center;gap:7px;border-radius:0}
+}
+@media (pointer:coarse) {
+  #hurry small {font-size:0}
+  #hurry small::after {content:"Hold";font-size:13px}
+}

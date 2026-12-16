@@ -20,6 +20,7 @@ import {shoreDetails} from './shore-details.js'
 import {windFlag} from './flag.js'
 import {golfBall} from './golf-ball.js'
 import {yardageMap} from './yardage.js'
+import {shotOutlook,traceOutlook} from './shot-outlook.js'
 import {attachApproachStrategy} from './approach-strategy.js'
 import {Footwork} from './footwork.js'
 import {impacts} from './impacts.js'
@@ -217,8 +218,9 @@ function skipIntro(){
  phase='ready';time=0
  controls();drawMap()
 }
-function checkpoint(message,done=false){
- saveCheckpoint(strokes?{number:hole.number,x:p.x,z:p.z,lie:ground(),strokes,penalties,crossed,done,message,dropOffered}:null)
+function checkpoint(message,{spot=p,offer=dropOffered,done=false}={}){
+ const {x,z}=spot
+ saveCheckpoint(strokes?{number:hole.number,x,z,lie:lie(x,z),strokes,penalties,crossed,done,message,dropOffered:offer}:null)
 }
 function restart(){startHole(null)}
 function startHole(saved){
@@ -237,8 +239,9 @@ function startHole(saved){
    finishHole(strokes)
  }
 }
-function ready(message,restoring=false,water=false){
+function ready(message,alreadySaved=false,water=false){
  dropOffered=water&&waterChoice.eligible(p)
+ if(!alreadySaved)checkpoint(message)
  audio.conditions(wind,ground())
  phase='ready';time=0;read=null;view=0;$('skip').hidden=true
  const lieHere=ground()
@@ -263,7 +266,6 @@ function ready(message,restoring=false,water=false){
  ball.rotation.set(0,-aim,0)
  ball.visible=true;player.root.visible=true
  refresh()
- if(!restoring)checkpoint(message)
 }
 function forecast(e=0,s=0,power=meter.power,actualWind=false,heading=aim){return plan(club.value,power,heading,actualWind?wind:{x:0,z:0},ground(),e,s)}
 function rangeOf(f){
@@ -334,8 +336,10 @@ function refresh(){
  controls()
  estimate()
 }
+let outlook=null
 function estimate(){
  preview=forecast()
+ outlook=phase==='ready'&&!active()&&!dropOffered?shotOutlook(p,club.value,meter.power,aim,wind):null
  const scale=putting()?rangeOf(preview)/preview.d:1
  const tx=p.x+preview.dx*scale,tz=p.z+preview.dz*scale
  aimPoint=v(tx,lie(tx,tz)==='Water'?-.82:height(tx,tz)+.012,tz)
@@ -345,22 +349,25 @@ function estimate(){
  }
  ring.geometry.attributes.position.needsUpdate=true;ring.frustumCulled=false
  $('strength').textContent=formatPower(meter.power)
- $('legend').textContent=putting()?'Putting line':'Landing zone'
+ $('legend').textContent=putting()?'Putting line':outlook?'○ Carry  ● Roll':'Landing zone'
  $('metric').textContent=putting()?'Flat pace':'No-wind carry'
  $('estimate').textContent=units(rangeOf(preview))
  if(!putting())$('drift').textContent=windRead(preview,wind,aim)
  drawMap()
 }
 const paintMap=yardageMap($('map'))
-const showApproach=attachApproachStrategy($('chart'))
+const showApproach=attachApproachStrategy($('chart'),distance=>{
+ if(aimView&&!dropOffered)change(()=>aimDistance=distance)()
+})
 let lastMap=-Infinity
 function drawMap(tracking=false){
  const now=performance.now()
  if(tracking&&now-lastMap<36)return
  lastMap=now
  const show=hole.number===9&&phase==='ready'&&aimView&&!active()&&!dropOffered
- const options=showApproach(p,aim,maxRange,strokes,show?ground():null,show,preview.spread)
- paintMap(ball.position,phase==='ready'?aimPoint:null,aim,preview.d*preview.spread,trace,options)
+ const guide=phase==='ready'&&!active()&&!dropOffered?outlook:null
+ const options=showApproach(p,aim,maxRange,strokes,show?ground():null,show,preview.spread,guide,aimDistance,club.value,wind)
+ paintMap(ball.position,phase==='ready'?aimPoint:null,aim,preview.d*preview.spread,trace,options,guide)
 }
 function controls(){
  const busy=phase!=='ready'
@@ -378,7 +385,7 @@ function controls(){
  $('cancel').hidden=!active()
  waterChoice.show(dropOffered&&!busy&&!active())
  $('dial').style.strokeDasharray=(meter.position(meter.power)*100)+' 100'
- $('legend').textContent=busy?'Shot tracker':putting()?'Putting line':'Landing zone'
+ $('legend').textContent=busy?'Shot tracker':putting()?'Putting line':outlook&&!active()?'○ Carry  ● Roll':'Landing zone'
 }
 function cancel(message){
  if(!active())return
@@ -435,6 +442,14 @@ function land(){
  if(!island17&&(phase!=='flight'||g==='Water')&&out(p.x,p.z)){
    replay('Out of bounds · White stakes');return
  }
+ if(g==='Water'){
+   // The splash is only presentation. Save the legal replay position,
+   // not the ball in the lake, with the penalty and pending choice intact.
+   strokes++;penalties++
+   const offer=waterChoice.eligible(base)
+   arrival=offer?waterReplayLabel():'Water · +1 penalty stroke · Replay from previous spot'
+   checkpoint(arrival,{spot:base,offer})
+ }
  audio.conditions(wind,g)
  if(phase==='flight'){
    touchdown.set(p.x,height(p.x,p.z)+.026,p.z)
@@ -463,7 +478,7 @@ function land(){
  if(g==='Water'){
    if(phase!=='flight')effects.land(g,p,p.u,p.w,0)
    landedAt=time;phase='splash';ball.visible=false;ball.position.set(p.x,-.93,p.z)
-   strokes++;penalties++;showStrokes();return
+   showStrokes();return
  }
  if(phase==='flight'){
  landedAt=time
@@ -479,11 +494,6 @@ function land(){
  p.w=(shot.dz+(shot.runZ??0))/length*run
  p.h=0;p.v=vertical*(shot.hopFactor??1);phase='bounce'
  }else{
-   // A bunker can stop the ball in under 80 ms. Let the sand settle
-   // before the crossing camera cuts away, without advancing physics.
-   if(g==='Bunker'&&landedAt&&time-landedAt<.38){
-     phase='settling';ball.position.set(p.x,height(p.x,p.z)+.026,p.z);return
-   }
    let message=''
    if(g==='Bank'){
      // Scenery (including the flower islet) is out of play. Only penalize
@@ -498,12 +508,23 @@ function land(){
      message='Free relief · Moved off the access path'
      if(p.x<access.start){ready(message);return}
    }
-   if(island17&&!crossed&&p.z<60){
-     crossed=true;phase='crossing';time=0;trace=[];arrival=message
-     player.root.visible=false;$('skip').hidden=false
-     $('notice').textContent='Crossing to the island'
-   }else ready(message)
+   // Commit the stopped ball once. Reload skips the optional sand and
+   // crossing shots; neither can change the lie, relief or stroke count.
+   shot.crossing=island17&&!crossed&&p.z<60
+   if(shot.crossing)crossed=true
+   arrival=message
+   checkpoint(arrival)
+   if(g==='Bunker'&&landedAt&&time-landedAt<.38){
+     phase='settling';ball.position.set(p.x,height(p.x,p.z)+.026,p.z);return
+   }
+   showArrival()
  }
+}
+function showArrival(){
+ if(!shot.crossing){ready(arrival,true);return}
+ phase='crossing';time=0;trace=[]
+ player.root.visible=false;$('skip').hidden=false
+ $('notice').textContent='Crossing to the island'
 }
 function onBounce(g,vertical){
  if(g==='Bunker'){
@@ -522,18 +543,17 @@ function update(dt){
  // Speed up only the shorter stroke. Flight and roll run in real seconds.
  time+=phase==='swing'?dt*shot.tempo:dt
  if(phase==='ready'||phase==='done')return
- if(phase==='settling'){if(time-landedAt>=.38)land();return}
+ if(phase==='settling'){if(time-landedAt>=.38)showArrival();return}
  if(phase==='splash'){
    if(time-landedAt>=.7){
      // Water was charged at splashdown. Return to the original lie,
      // including on 17, without charging again or skipping the crossing.
      p={x:base.x,z:base.z}
-     ready(waterChoice.eligible(p)?waterReplayLabel():
-       'Water · +1 penalty stroke · Replay from previous spot',false,true)
+     ready(arrival,true,true)
    }
    return
  }
- if(phase==='crossing'){if(time>=2.4)ready(arrival);return}
+ if(phase==='crossing'){if(time>=2.4)ready(arrival,true);return}
  const poseTime=phase==='swing'?Math.min(time,1.22):1.22+(time-1.22)*shot.tempo
  // All body/grip tracks are held after their last 2.16 s key. Don't
  // rebuild skin and inverse kinematics throughout the remaining flight.
@@ -603,11 +623,11 @@ function update(dt){
      shot.rimHeard=true
    }
    if(next==='Captured'){
+     checkpoint('',{done:true})
      ball.position.set(p.x,height(p.x,p.z)+.026+p.h,p.z)
      audio.play('Cup')
      audio.react?.(scoreReaction(strokes,hole.par))
      phase='done';trace=[];$('notice').textContent='';ball.visible=false
-     checkpoint('',true)
      finishHole(strokes);return
    }
    if(next==='Stopped'||next==='Water'){land();return}
@@ -694,6 +714,22 @@ function camera(dt){
  if(shortLandscape){target.y-=.53;fov=54}
  }
  }
+ if(innerWidth<=510&&innerHeight>innerWidth&&!putting()){
+   // Fit a 3.1 yd stance/club width and 2 yd height between the portrait
+   // HUD rails. Leave room below the ball for the feet and bottom inset.
+   const lens=1/(2*Math.tan(fov*Math.PI/360))
+   const ballY=Math.min(.69,1-240/innerHeight)
+   const room=Math.max(.24,ballY-166/innerHeight)
+   const boom=lens*Math.max(3.1/cam.aspect,2/room)
+   // Centre the ball just left of the meter. Lower the horizon on short
+   // phones to clear the map, retaining the higher eye for greenside shots.
+   const lift=Math.max(eye.y-base.y,Math.min(.32,(ballY-196/innerHeight)/lens)*boom)
+   const tilt=Math.atan(lift/boom)-Math.atan((ballY-.5)/lens)
+   eye.copy(base).addScaledVector(front,-boom).addScaledVector(across,.25)
+   eye.y+=lift
+   target.copy(base).addScaledVector(across,.085)
+   target.y+=lift-boom*Math.tan(tilt)
+ }
  }
  if(aimBlend>0&&(phase==='ready'||phase==='swing')){
    const blend=T.MathUtils.smootherstep(aimBlend,0,1)
@@ -705,8 +741,21 @@ function camera(dt){
    const focus=cameraAimPoint.clone()
    // Include the nearby flag without mistaking it for the landing target.
    focus.x*=1-.25*nearbyPin;focus.z*=1-.25*nearbyPin
-   const boom=Math.max(putting()?6:13,2.45*radius,1.06*pinDistance*nearbyPin)*
+   let boom=Math.max(putting()?6:13,2.45*radius,1.06*pinDistance*nearbyPin)*
       Math.max(1,.84/cam.aspect)
+   // Leave room for the hazard, not just the aim ellipse. Include the
+   // wind-shifted landing and projected runout inside the same frame.
+   if(outlook&&!putting()){
+     const end=outlook.end
+     const dx=end.x-aimPoint.x,dz=end.z-aimPoint.z
+     focus.x+=dx*.4;focus.z+=dz*.4
+     const context=Math.max(32,Math.min(64,preview.d*.32),nearbyPin*50,
+       2.2*Math.hypot(dx,dz)+2.4*radius)
+     boom=Math.max(boom,context*Math.max(1,.94/cam.aspect))
+     // Keep the rollout marker clear of the side-by-side shot presets.
+     if(shortLandscape&&innerWidth<=620&&hole.number===9&&!$('approachStrategy').hidden)
+       focus.addScaledVector(side,.15*boom).addScaledVector(direction,.11*boom)
+   }
    const aimEye=focus.clone().addScaledVector(direction,-.68*boom).addScaledVector(side,.22*boom)
    aimEye.y+=.83*boom
    const travel=eye.distanceTo(aimEye)
@@ -803,7 +852,7 @@ function change(fn){return ()=>{if(phase==='ready'&&!active()){
  if(reducedMotion.matches)feet.reset(aim)
  refresh()
 }}}
-$('skip').onclick=()=>{if(phase==='crossing')ready(arrival)}
+$('skip').onclick=()=>{if(phase==='crossing')ready(arrival,true)}
 $('restart').onclick=$('again').onclick=restart
 $('grid').onclick=change(()=>read=!readGreen())
 $('view').onclick=()=>{if(phase==='ready'){
@@ -833,6 +882,8 @@ document.addEventListener('click',e=>{
  if(e.detail>0&&button===document.activeElement)button.blur()
 })
 onkeydown=e=>{
+ // Browser shortcuts (especially Reload) must not trigger game actions.
+ if(e.metaKey||e.ctrlKey||e.altKey)return
  if(intro&&['Space','Escape'].includes(e.code)){
    e.preventDefault()
    if(!e.repeat)skipIntro()
@@ -881,6 +932,19 @@ function drawTarget(){
  // Use a minimum screen size when the actual projected oval is too small.
  const q=aimPoint.clone().project(cam)
  if(q.z>1||q.z< -1)return
+ if(outlook&&!active()&&!putting()&&(aimBlend>.5||view===2)){
+   const project=point=>{
+     const pt=v(point.x,lie(point.x,point.z)==='Water'?-.82:height(point.x,point.z)+.04,point.z).project(cam)
+     return {x:(1+pt.x)*innerWidth/2,y:(1-pt.y)*innerHeight/2}
+   }
+   const start=project(aimPoint)
+   traceOutlook(ctx,outlook,start,project(outlook.carry),project(outlook.end),1.35)
+   ctx.save()
+   ctx.beginPath();ctx.arc(start.x,start.y,4.5,0,Math.PI*2)
+   ctx.fillStyle='#fff66b';ctx.fill()
+   ctx.strokeStyle='#163f32';ctx.lineWidth=2;ctx.stroke()
+   ctx.restore()
+ }
  const depth=aimPoint.distanceTo(cam.position)
  const projected=preview.d*preview.spread*innerHeight*Math.abs(cam.position.y-aimPoint.y)/(depth*depth)
  ring.visible=!putting()&&projected>5
@@ -971,12 +1035,70 @@ function render(now){
    }
  }
 }
+// An independent hold target occupies the disabled strike button's footprint.
+// Releasing a long touch when the next shot appears must never start its meter.
+const playback=installPlayback()
+function installPlayback(){
+ const button=document.createElement('button')
+ button.id='hurry';button.type='button';button.hidden=true
+ button.setAttribute('aria-label','Hold to fast-forward the shot at triple speed')
+ button.setAttribute('aria-keyshortcuts','Space')
+ button.innerHTML='<small>Hold Space</small><b>3×</b>'
+ $('hit').before(button)
+ const available=()=>phase==='flight'||phase==='bounce'||phase==='roll'
+ let pointer=null,key=null
+ function paint(){
+   button.setAttribute('aria-pressed',String(pointer!==null||key!==null))
+ }
+ function reset(){pointer=key=null;paint()}
+ reset()
+ button.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary||!available())return
+   e.preventDefault()
+   button.setPointerCapture(e.pointerId)
+   pointer=e.pointerId;paint()
+ }
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+   if(e.pointerId===pointer){pointer=null;paint()}
+ }
+ // Cancel compatibility mouse events before the touch target disappears;
+ // otherwise a long press can synthesize a click on the next shot's Start.
+ button.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
+ button.oncontextmenu=e=>e.preventDefault()
+ window.addEventListener('keydown',e=>{
+   if(!available()||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
+   if(e.target!==button&&e.target!==document.body&&e.target!==$('hit')&&e.target!==renderer.domElement)return
+   if(e.code!=='Space'&&!(e.target===button&&e.code==='Enter'))return
+   e.preventDefault()
+   // Holding the last strike key through contact is not a new command.
+   if(!e.repeat){key=e.code;paint()}
+ },true)
+ window.addEventListener('keyup',e=>{
+   if(e.code===key){key=null;paint()}
+ },true)
+ window.addEventListener('blur',reset)
+ document.addEventListener('visibilitychange',reset)
+ return dt=>{
+   // Repeat the same bounded ticks, never scale a physics step or skip a
+   // collision. Stop at the cup, splash, relief, or a new playable state.
+   const steps=available()&&(pointer!==null||key!==null)?3:1
+   for(let i=0;i<steps;i++){
+     update(dt);effects.update(dt)
+     if(!available())break
+   }
+   const hide=!available()
+   if(button.hidden!==hide){
+     button.hidden=hide
+     if(hide)reset()
+   }
+ }
+}
 function drawFrame(now){
  // Run the introduction on elapsed time, not the physics step cap.
  // The first RAF timestamp can precede scene setup. Never move the clock backwards.
  const frame=Math.max(now,last)
  let dt=Math.min(intro?intro.duration:.05,(frame-last)/1000);last=frame
- update(dt);effects.update(dt);flag.update(wind,now/1000,reducedMotion.matches);updateReadout();camera(dt);updateGreenRead()
+ playback(dt);flag.update(wind,now/1000,reducedMotion.matches);updateReadout();camera(dt);updateGreenRead()
  if(lines.visible&&flow.visible){
  let attr=flow.geometry.attributes.position
  dots.forEach(([x,z,dx,dz],i)=>{let f=now%1600/1600*120;x+=dx*f;z+=dz*f;attr.setXYZ(i,x,height(x,z)+.025,z)})
