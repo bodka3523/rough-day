@@ -29,9 +29,11 @@ const specs=new Map(bag.map(([name,code,carry,loft,flight,spread,run,hop,rough,d
 const field=key=>Object.fromEntries([...specs].map(([name,c])=>[name,c[key]]))
 export const clubs=field('carry'), shortNames=field('code'), lofts=field('loft')
 
+// Shared by the normal bag and the island's high, soft sand shots.
+export const bunkerCarryFactor=.95
 function lieFactor(c,ground){
  switch(ground){
-   case 'Bunker':return .95 // Clean carry loss; difficulty belongs in strike timing.
+   case 'Bunker':return bunkerCarryFactor
    case 'Deep rough':
    case 'Deep Rough':return c.deep
    case 'Rough':return c.rough

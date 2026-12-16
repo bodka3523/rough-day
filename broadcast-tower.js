@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import data from './broadcast-tower-data.js'
 
-// 242 editable Blender parts, one static draw. Keep specular highlights
+// 254 editable Blender parts, one static draw. Keep specular highlights
 // restrained at the tiny angles seen from the tee and over the lake.
 export function broadcastTower(){
  const unpack=(s,Ctor)=>new Ctor(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)

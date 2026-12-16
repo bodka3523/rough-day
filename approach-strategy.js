@@ -1,3 +1,4 @@
+import {shotOutlook} from './shot-outlook.js'
 import {hole} from './holes.js'
 import {waterEdge,routedLie,out,fairEdge} from './routing.js'
 
@@ -47,43 +48,64 @@ export function approachStrategy(position,heading,stockCarry,strokes,lie,spread=
  return {entry,exit,bunker,layup,attack}
 }
 
-export function attachApproachStrategy(chart){
- let panel,cacheKey='',last=null,renderedKey=''
+export function attachApproachStrategy(chart,choose){
+ const style=document.createElement('link')
+ style.rel='stylesheet';style.href=new URL('./approach-strategy.css',import.meta.url).href
+ document.head.append(style)
+ const finish=document.createElement('div')
+ finish.id='rdFinish';finish.hidden=true
+ chart.append(finish)
+ let panel,cacheKey='',last=null
  if(hole?.number===9){
    panel=document.createElement('div')
    panel.id='approachStrategy'
    panel.hidden=true
+   panel.setAttribute('role','group')
    panel.setAttribute('aria-label',TITLE)
+   panel.innerHTML='<strong>'+TITLE+'</strong><span></span>'+
+     '<button type="button" class="rdLay"></button><button type="button" class="rdAttack"></button>'
    chart.append(panel)
-   const style=document.createElement('link')
-   style.rel='stylesheet';style.href=new URL('./approach-strategy.css',import.meta.url).href
-   document.head.append(style)
+   for(const [i,key] of ['layup','attack'].entries()){
+     panel.children[2+i].onclick=()=>{
+       if(!panel.hidden&&last?.[key])choose(last[key].d)
+     }
+   }
  }
- return (position,heading,stockCarry,strokes,lie,show,spread)=>{
+ return (position,heading,stockCarry,strokes,lie,show,spread,preview,distance,club,wind)=>{
+   finish.hidden=!preview
+   if(preview){
+     const {run,result,risk,hint}=preview
+     finish.classList.toggle('atRisk',!!risk)
+     const label=risk==='Bank'?'OB':risk==='Bunker'?'Sand':risk
+     finish.textContent=(hint?label+' risk · '+hint:
+       'Roll ~'+run+' yd · '+(risk?label+' risk':result))
+     finish.title='Clean strike estimate: open circle = carry with wind, dot = end of roll. Dispersion varies.'
+   }
    if(!panel)return null
    if(!show){panel.hidden=true;return null}
-   const key=[position.x,position.z,heading,stockCarry,strokes,lie,spread].join('|')
+   const key=[position.x,position.z,heading,stockCarry,strokes,lie,spread,club,wind.x,wind.z].join('|')
    if(cacheKey!==key){
      cacheKey=key
      last=approachStrategy(position,heading,stockCarry,strokes,lie,spread)
+     if(last){
+       const {entry,exit,layup,attack}=last
+       panel.children[1].textContent=entry===null?'No creek on line':exit===null?
+         'Creek: no exit':'Clear creek: '+roughYards(exit)+' yd'
+       for(const [i,q] of [layup,attack].entries()){
+         const b=panel.children[i+2]
+         const look=q&&shotOutlook(position,club,q.d/stockCarry,heading,wind)
+         const surface=look?.risk||look?.result
+         const risk=surface==='Bunker'?'Sand risk':look?.risk?surface+' risk':surface
+         b.disabled=!look
+         b.innerHTML='<b>'+(i?'Attack':'Lay up')+'</b> '+(q?q.d+' yd':'')+
+           '<span>'+(look?risk+' · '+leftYards(look.end):i?'Beyond carry':'No clear shelf')+'</span>'
+       }
+     }
    }
    panel.hidden=!last
    if(!last)return null
-   if(renderedKey!==key){
-     renderedKey=key
-     const {entry,exit,bunker,layup,attack}=last
-     const hitWater=entry===null?'No creek on this line':exit===null?
-       'Creek starts '+roughYards(entry)+' yd · no exit on this line':
-       'Creek '+roughYards(entry)+' yd · clear '+roughYards(exit)+' yd'
-     const sand=bunker===null?'': 'Sand on line '+roughYards(bunker)+' yd'
-     const lay=layup?roughYards(layup.d)+' yd · fairway · '+leftYards(layup):'No safe shelf on this line'
-     const go=attack?roughYards(attack.d)+' yd · '+attack.risk+' · '+leftYards(attack):'Beyond this club’s carry'
-     panel.innerHTML='<strong>'+TITLE+'</strong><span>'+hitWater+'</span>'+
-       (sand?'<span>'+sand+'</span>':'')+
-       '<span><b class="rdLay">Lay up</b> '+lay+'</span>'+
-       '<span><b class="rdAttack">Attack</b> '+go+'</span>'+
-       '<small>Carry estimate · risk includes runout</small>'
-   }
+   for(const [i,q] of [last.layup,last.attack].entries())
+     panel.children[2+i].setAttribute('aria-pressed',String(!!q&&Math.abs(distance-q.d)<.01))
    return last
  }
 }
