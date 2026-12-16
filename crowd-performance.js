@@ -20,3 +20,13 @@ export function scoreReaction(strokes,par){
  if(strokes===par)return 'par'
  return 'bogey'
 }
+
+// The same result event drives both the audio and the seated gallery. No
+// gameplay RNG and no delayed callbacks to leak across a restart or reload.
+export const galleryReaction={started:-Infinity,duration:0,strength:0}
+export function cueGallery(tier){
+ const r=galleryReaction
+ r.started=performance.now()+(tier==='great'?95:280)
+ r.duration=tier==='eagle'?4.17:tier==='birdie'?3.35:tier==='par'?2.53:2.12
+ r.strength=tier==='eagle'?1:tier==='birdie'?.85:tier==='par'?.48:tier==='great'?.68:0
+}

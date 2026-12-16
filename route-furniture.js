@@ -292,6 +292,7 @@ export function grounds(scene,atlas,sun){
        const cap=r()<.65?choose(caps):0
        patrons.push({u,v:v+(seat?-.18:.15)+r()*.046,h:h+.016,k:seat?.515:.88,
          scale,size,wide:.86+r()*.31,seat,skin,shirt,cap,
+         shade:covered?.79-.22*j/(rows-1)+.12*Math.pow(2*u/width,4):1,
          hair:choose([0x30241c,0x573923,0x977046,0x201c1a,0x4c3226,0x9a9182]),
          stripe:r()<.31?choose([0xe6e7d5,0x1c4651,0xf6eddb]):0,
          trouser:choose([0x354557,0xd8c2a3,0x606f64,0xe8dfc9,0x343634]),

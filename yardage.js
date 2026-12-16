@@ -155,6 +155,35 @@ function courseArt(){
  return art
 }
 
+// Compare the actual flight with the original aim only as far as the
+// ball has travelled. Never project the future landing or a putt break.
+function trackFlight(c,trail,aim,scale){
+ if(trail.length<2)return
+ const start=trail[0],end=trail[trail.length-1]
+ const dx=end.x-start.x,dz=end.z-start.z
+ const sin=Math.sin(aim),cos=Math.cos(aim)
+ const lateral=Math.abs(dx*cos+dz*sin)*scale
+ const along=dx*sin-dz*cos
+ c.save()
+ c.lineCap='round';c.lineJoin='round'
+ if(lateral>2&&along>0){
+   c.globalAlpha=.84*Math.min(1,(lateral-2)/5)
+   c.beginPath()
+   c.moveTo(start.x*scale,start.z*scale)
+   c.lineTo((start.x+sin*along)*scale,(start.z-cos*along)*scale)
+   c.setLineDash([2.4,3.6])
+   c.strokeStyle='#10292dbe';c.lineWidth=2.65;c.stroke()
+   c.strokeStyle='#ffda74';c.lineWidth=1.25;c.stroke()
+   c.setLineDash([])
+   c.globalAlpha=1
+ }
+ c.beginPath()
+ for(const pt of trail)c.lineTo(pt.x*scale,pt.z*scale)
+ c.strokeStyle='#0d3034ba';c.lineWidth=3.3;c.stroke()
+ c.strokeStyle='#fffbe5';c.lineWidth=1.7;c.stroke()
+ c.restore()
+}
+
 export function yardageMap(canvas){
  const labelFace=getComputedStyle(document.documentElement).getPropertyValue('--rd-ui').trim()||'system-ui'
  const routed=hole&&!island17,art=routed?routeArt():courseArt(),c=canvas.getContext('2d')
@@ -193,11 +222,7 @@ export function yardageMap(canvas){
    }
    else c.drawImage(art,-102.4*zoom,-54*zoom,204.8*zoom,204.8*zoom)
    const x=focus.x*zoom,y=focus.z*zoom
-   if(trail.length>1){
-     c.beginPath()
-     for(const pt of trail)c.lineTo(pt.x*zoom,pt.z*zoom)
-     c.strokeStyle='#fffbe5';c.lineWidth=1.7;c.stroke()
-   }
+   trackFlight(c,trail,aim,zoom)
    if(target){
      c.beginPath();c.moveTo(ball.x*zoom,ball.z*zoom);c.lineTo(x,y)
      c.setLineDash([4,4])
@@ -248,9 +273,9 @@ export function yardageMap(canvas){
      c.translate(ox,oy);c.scale(scale,scale)
      c.translate(-focus.x,-focus.z);art(c,1)
      if(trail.length>1){
-       c.beginPath()
-       for(const pt of trail)c.lineTo(pt.x,pt.z)
-       c.strokeStyle='#fffbe5';c.lineWidth=.9;c.stroke()
+       c.save();c.scale(1/scale,1/scale)
+       trackFlight(c,trail,aim,scale)
+       c.restore()
      }
      dot(0,0,1.8,'#fff')
      if(target){

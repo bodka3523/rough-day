@@ -49,17 +49,21 @@ export function courseDaylight(scene,renderer,sun,yards){
    for(const [obj,m] of replaced)obj.material=m
    solid.dispose()
  }
+ // A small, fixed footprint in light space is stable as the camera moves.
+ // On touch devices leave the filtering to the hardware's single PCF tap.
+ const softEdges=!matchMedia('(pointer: coarse)').matches
  for(const material of turf){
    const compile=material.onBeforeCompile
    material.onBeforeCompile=function(shader,r){
      compile.call(this,shader,r)
      shader.uniforms.sceneryDepth={value:depth}
+     shader.uniforms.sunAxis={value:new T.Vector2(sun.x,sun.z).normalize()}
      shader.uniforms.sunProjection={value:projector}
      shader.uniforms.shadowStep={value:new T.Vector2(1/w,1/h)}
      shader.fragmentShader=`
        uniform highp sampler2DShadow sceneryDepth;
        uniform mat4 sunProjection;
-       uniform vec2 shadowStep;
+       uniform vec2 shadowStep,sunAxis;
        float sceneryShadow(vec3 world){
          vec3 q=(sunProjection*vec4(world,1.)).xyz*.5+.5;
          vec2 edge=abs(q.xy-.5);
@@ -69,27 +73,53 @@ export function courseDaylight(scene,renderer,sun,yards){
          fade*=1.-smoothstep(1.75,7.,max(fwidth(q.x)/shadowStep.x,fwidth(q.y)/shadowStep.y));
          if(fade<=0.)return 0.;
          q.z-=.00085;
-         // One hardware-filtered comparison (bilinear 2x2 PCF).
-         return fade*(1.-texture(sceneryDepth,q));
+         ${softEdges?`
+         // Four rotated bilinear taps; don't pay for another shadow pass.
+         vec2 a=shadowStep*vec2(.78,.34),b=shadowStep*vec2(-.34,.78);
+         float light=texture(sceneryDepth,q+vec3(a,0.))+texture(sceneryDepth,q-vec3(a,0.))
+                    +texture(sceneryDepth,q+vec3(b,0.))+texture(sceneryDepth,q-vec3(b,0.));
+         return fade*(1.-.25*light);`:`
+         return fade*(1.-texture(sceneryDepth,q));`}
        }
      `+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
-       // Broken sunlight in course coordinates, never a camera vignette.
-       // The close-cut putting surface retains even light for reading lines.
-       float sunBreak=.55*sin(dot(field,vec2(.082,.061))+.67*sin(field.y*.103))
-                     +.45*sin(dot(field,vec2(.139,-.083))+.41*sin(field.x*.251));
-       float cloudCover=smoothstep(.05,.89,sunBreak+.18*patchy)*smoothstep(9.,30.,length(field));
-       cloudCover*=smoothstep(3.,14.,length(field-vec2(0.,${Number(yards).toFixed(2)})));
-       float glint=smoothstep(.18,.96,-sunBreak+.12*patchy);
-       // Keep the first cut cool and dark next to short, sunlit turf.
-       // Use the existing filtered blade slope, avoiding new texture taps.
-       vec3 grassLight=mix(vec3(1.09,1.,1.22),vec3(.86,.84,1.12),wild);
-       grassLight+=glint*vec3(.145,.12,.045);
+       // Patchy skylight in yards, independent of the camera. Use the
+       // existing filtered grain atlas instead of a periodic sine lattice.
+       vec2 skyUV=mat2(.8,.6,-.6,.8)*field+vec2(${(yards*.73).toFixed(2)},0.);
+       float skyPatch=.68*texture2D(grain,(skyUV*vec2(.021,.034)+vec2(31.,224.))/512.).r
+                     +.32*texture2D(grain,(field*vec2(.075,.056)+vec2(121.,74.))/512.).r;
+       // Let ribbons of sunlight cross the playing corridor. Cloud penumbra
+       // varies with the terrain's world position, never the view or clock.
+       // A clearing around both ends keeps cues on the tee and cup legible.
+       float cloud=smoothstep(.30,.68,skyPatch);
+       float openPlay=smoothstep(7.,24.,length(field))
+                     *smoothstep(4.,17.,length(field-vec2(0.,${Number(yards).toFixed(2)})));
+       float pool=cloud*(.255+.745*openPlay);
+       // Lift the sun-facing shoulders of the swales, not the blade noise.
+       // Evaluate the unperturbed normal in the same frame as the sun.
+       vec3 landNormal=normalize(vNormal*mat3(viewMatrix));
+       float reliefKey=clamp(dot(landNormal.xz,sunAxis)*3.12,-.34,.29);
+       float occlusion=sceneryShadow(vec3(field.x,elevation,field.y));
+       // Occlusion and cloud cover attenuate the same direct light. A
+       // tree shadow cannot increase light beneath a passing cloud.
+       float beam=(1.-.61*pool)*(1.-${art.shade.toFixed(3)}*occlusion);
+       vec3 terrainKey=(1.+reliefKey)*beam*mix(vec3(1.015,1.,1.06),vec3(.81,.96,1.24),pool);
+       // Broad forward scattering from the tips of sunlit grass. Use the
+       // macro normal rather than the leaf map to avoid sparkling in flight.
+       vec3 toEye=normalize(vViewPosition)*mat3(viewMatrix);
+       float grazing=1.-smoothstep(0.,.55,dot(landNormal,toEye));
+       float through=.5-.5*dot(toEye.xz,sunAxis);
+       float sheen=grazing*leafCover*(.05+.27*through*through);
+       terrainKey*=1.+vec3(1.3,1.,.75)*sheen;
+       vec3 grassLight=mix(vec3(1.07,1.,1.24),vec3(.78,.80,1.17),wild);
        diffuseColor.rgb*=mix(vec3(1.),grassLight,leafCover);
        diffuseColor.rgb*=1.+leafCover*clamp(.17*patchy+.26*relief.x+.08*mottling,-.15,.15);
-       float underTree=sceneryShadow(vec3(field.x,elevation,field.y));
-       diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.70,.84),cloudCover);
-       diffuseColor.rgb*=mix(vec3(1.),vec3(.53,.64,.82),underTree*${art.shade.toFixed(3)});
        #include <normal_fragment_begin>
+     `).replace('#include <lights_fragment_end>',`
+       // Filter directional light only. Open sky and indirect bounce still
+       // illuminate the ground in shade; don't paint dark stains on albedo.
+       reflectedLight.directDiffuse*=terrainKey;
+       reflectedLight.directSpecular*=terrainKey;
+       #include <lights_fragment_end>
      `)
    }
  }

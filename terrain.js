@@ -65,14 +65,16 @@ function sandContour(shader){
    return length(q)/(1.+.058*sin(3.*t+phase.x)+.047*sin(2.*t+phase.y)+.024*cos(5.*t));
  }
  float sandRatio(vec2 p,float estimate){
-   if(estimate<.89||estimate>1.27)return estimate;
+   if(estimate<.80||estimate>1.27)return estimate;
    float nearest=2.;
    for(int i=0;i<${shapes.length};i++){
      vec4 oval=sandOvals[i];
      vec2 q=ovalUV(p-oval.xy,oval.zw,sandAxes[i]);
      if(dot(q,q)<1.44)nearest=min(nearest,ovalRatio(q,oval.xy));
    }
-   return nearest;
+   // Blend only well inside the bowl. A hard handoff makes the wall
+   // gradient spike along the inner contour as the camera moves.
+   return mix(estimate,nearest,smoothstep(.80,.89,estimate));
  }
  `
 }
@@ -136,6 +138,15 @@ export function turf(m,canopy=null,route=null){
     float leafCover=1.;
     vec2 sandRelief=vec2(0.);
     ${roughSurface}
+    // Sun-facing grass tips are warmer than the root mat. Reuse the long
+    // cut's mipmapped crown fields so the same patches survive the flyover.
+    vec2 sunXZ=flagShadow.xy/max(.001,length(flagShadow.xy));
+    vec3 slope=normalize(vNormal*mat3(viewMatrix));
+    float sunSlope=dot(slope.xz,sunXZ);
+    float crowns=smoothstep(-.24,.29,.65*region.r+.70*spread.g+.58*clump.g+
+      .4*crownBed.b+.14*lay+.6*sunSlope);
+    rough*=mix(vec3(.66,.82,.95),vec3(1.17,1.08,.79),crowns);
+    rough*=1.+.095*lay+.18*clump.r+.16*spread.g;
     if(${bank?'true':'false'}){
       float bands=.025*sin(.55*p.x+.27*p.y);
       float shade=smoothstep(38.,59.,max(abs(p.x-17.)*.85,abs(p.y-55.)*.56));
@@ -172,7 +183,10 @@ export function turf(m,canopy=null,route=null){
       vec2 across=normalize(mix(vec2(.84,.54),mowAxis,.52));
       float lane=dot(p,across)+.05*sin(p.y*.41)+.018*patchy;
       float nap=sin(lane*1.52);
-      float direction=smoothstep(-.18,.18,nap+.095*mottling+.045*patchy)*2.-1.;
+      float lanePixel=fwidth(lane);
+      float napWidth=.17+min(.65,.83*lanePixel);
+      float direction=(smoothstep(-napWidth,napWidth,nap+.07*mottling+.034*patchy)*2.-1.)
+        *(1.-smoothstep(.38,1.48,lanePixel));
       vec3 eye=normalize(cameraPosition-vec3(p.x,elevation,p.y));
       float stripes=mowGain*greenMow*(direction*(.029+.018*dot(eye.xz,vec2(-.54,.84)))+.019*nap);
       relief.x+=.055*direction*greenMow;
@@ -185,9 +199,14 @@ export function turf(m,canopy=null,route=null){
         lawnReady*.48*grainFlow+.025*sin(.23*p.x+.18*p.y)*sin(.14*p.y-.07*p.x);
       // Sunlight skims the slopes. Keep the broad terrain normals and
       // the shorter blade tilt in the same world-space frame.
-      vec3 slope=normalize(vNormal*mat3(viewMatrix));
-      turfLight*=1.+1.28*dot(slope.xz,vec2(.84,-.42));
-      vec3 green=vec3(.127,.309,.099)*dye*(grass+stripes);
+      turfLight*=1.+1.36*sunSlope;
+      // Short bentgrass reflects a broader lobe than coarse fairway turf.
+      // Keep the green quiet: make contour, not individual blades, legible.
+      // Close bentgrass has a finer nap and a quieter colour field than
+      // the approach. Let the actual change in slope form the light pools.
+      float rollLight=clamp(5.8*sunSlope+.14*broad,-.24,.24);
+      vec3 green=vec3(.145,.357,.127)*dye*(mix(1.,grass,.61)+.93*stripes);
+      green*=vec3(1.)+vec3(.82,.50,-.14)*rollLight;
       green=mix(green,green*vec3(1.055,1.035,.93),clamp(.26+patchy*.45,0.,.5));
       // The linked Blender tile follows the reel, not the camera. Keep distance
       // filtering stable across the fringe by evaluating gradients before branching.
@@ -202,9 +221,10 @@ export function turf(m,canopy=null,route=null){
         float groups=textureGrad(greenNap,skew*cutCoord*1.06+.23,skew*cutX*1.06,skew*cutY*1.06).r-.3525;
         float fiber=.67*blades+.32*groups;
         float sheen=direction*dot(eye.xz,alongCut);
-        green*=1.+greenMix*(fiber*(1.+.15*sheen)+.026*greenMow*sheen-.16*stripes-.35*tips);
-        lawnDetail*=1.-.55*greenMix;
-        lawnLean*=1.-.52*greenMix;
+        green*=1.+greenMix*(fiber*(1.14+.22*sheen)+.045*greenMow*sheen-.26*tips);
+        lawnDetail*=1.-.77*greenMix;
+        lawnLean*=1.-.72*greenMix;
+        relief*=1.-.38*greenMix;
       }
       // A close-cut collar catches light between the green and the longer
       // rough. Keep its nap quiet so it reads as turf, not a painted ring.
@@ -214,19 +234,57 @@ export function turf(m,canopy=null,route=null){
       float napFade=1.-smoothstep(.05,.23,fwidth(reel));
       float returnPass=sin(reel*1.67+.026*mottling);
       float doubleCut=smoothstep(-.29,.29,returnPass)-.5;
-      float finePass=sin(lane*9.12+.09*patchy)*(1.-smoothstep(.075,.31,fwidth(lane)));
-      green*=1.+greenMow*(.058*doubleCut*napFade+.017*finePass)+.05*clump.r+.047*spread.g;
+      // Narrow overlapping reel passes are visible at address but filter
+      // to a broad silk sheen from the air, with no extra texture samples.
+      float reelPhase=lane*6.08+.15*spread.g;
+      float finePass=sin(reelPhase)*(1.-smoothstep(.08,.36,lanePixel));
+      float brushed=dot(eye.xz,alongCut)*direction;
+      green*=1.+greenMow*(.073*doubleCut*napFade+.041*finePass+.037*brushed)
+        +.036*clump.r+.039*spread.g;
+      turfLight=mix(turfLight,1.+1.68*sunSlope+.050*rolling+.071*broad+
+        .042*mottling+.12*lawnReady*grainFlow,1.-smoothstep(.97,1.01,edge));
       float collarNap=.026*sin(lane*.83+.26*patchy)+.16*clump.g+.085*region.r;
       vec3 fringe=vec3(.074,.191,.058)*dye*(grass+.09*fleck+.16*tips+collarNap+.09*spread.r);
       float collarEdge=edge+.002*fleck+.003*patchy;
+      // The cleanup pass follows the collar rather than the interior reels.
+      float cleanup=smoothstep(.868,.92,collarEdge)*(1.-smoothstep(.993,1.008,collarEdge));
+      float collarPixel=clamp(fwidth(edge)*.68,.002,.06);
+      float turn=smoothstep(.904-collarPixel,.938+collarPixel,collarEdge)*
+        (1.-smoothstep(.963-collarPixel,.988+collarPixel,collarEdge));
+      green*=1.-cleanup*(.094+.05*direction*greenMow+.045*napFade*doubleCut)
+        +turn*(.081+.11*clump.r);
+      fringe*=mix(vec3(1.11,1.07,.97),vec3(.77,.88,.96),smoothstep(1.01,1.078,collarEdge));
       wild=smoothstep(1.061,1.102,collarEdge+.012*region.r+.006*spread.g);
       ${route?route.fairway:'diffuseColor.rgb=mix(mix(green,fringe,smoothstep(.992,1.006,collarEdge)),rough,wild);'}
       ${route?`
-      // A light return cut on fairways only; existing route masks keep
-      // its grain off the surrounding rough, water and putting surfaces.
-      float shortGrass=(1.-longCut)*smoothstep(1.03,1.12,edge)*smoothstep(.75,3.2,borders.w);
-      float reelBand=.34*mow+.082*spread.g+.057*clump.r+.032*doubleCut*napFade;
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.947,.993,1.018)*(1.+reelBand),shortGrass);
+      // Yesterday's perpendicular reel pass shows through today's cut.
+      // Both axes are fixed to the hole; only the sheen changes with view.
+      vec2 backAxis=vec2(-mowAxis.y,mowAxis.x);
+      float crossWave=.50*dot(p,backAxis)+.16*region.b+.05*spread.r;
+      float crossFade=1.-smoothstep(.6,2.2,fwidth(crossWave));
+      float crossCut=(smoothstep(-.50,.50,sin(crossWave))-.5)*crossFade*mowGain;
+      float reelBand=mow*(.19+.36*dot(eye.xz,backAxis))+
+        crossCut*(.166+.065*dot(eye.xz,mowAxis))+.087*spread.g+.061*clump.r;
+      float dryLand=smoothstep(1.066,1.12,edge)*smoothstep(.75,3.2,borders.w);
+      float shortGrass=(1.-longCut)*dryLand;
+      vec3 fairTint=vec3(.985,1.025,.867)+vec3(.29,.081,-.22)*(swale+region.g+.65*broad);
+      diffuseColor.rgb*=mix(vec3(1.),fairTint*(1.+reelBand),shortGrass);
+      // A short cleanup run along the fairway and a longer second cut in
+      // the rough. Feather both without shifting the playable seam.
+      float rimRun=(1.-smoothstep(1.18,1.70+widthAA,-seam+.16*region.g))*shortGrass;
+      // A trim pass rides the actual fairway edge. The first cut catches
+      // more side light at its crown than the shaded roots at the seam.
+      float rimEdge=seam+.08*spread.g;
+      float skirt=smoothstep(-widthAA,.21+widthAA,rimEdge)*
+        (1.-smoothstep(.47,1.19+widthAA,rimEdge))*dryLand;
+      float fold=(1.-smoothstep(.01,.19+widthAA,abs(rimEdge)))*dryLand;
+      diffuseColor.rgb*=1.-rimRun*(.122+.93*mow+.158*crossCut)-.12*fold;
+      diffuseColor.rgb*=1.+vec3(.24,.132,-.064)*skirt*(1.+.48*clump.b);
+      // Roll the existing blade normals with the reels, not the camera;
+      // this reads as laid turf rather than painted-on stripes.
+      relief+=(cut*backAxis)*mow*shortGrass*(1.-rimRun)*.77;
+      vec3 secondCut=mix(vec3(.82,.89,1.01),vec3(1.16,1.10,.96),firstCut);
+      diffuseColor.rgb*=mix(vec3(1.),secondCut,longCut*dryLand);
       `:''}
       diffuseColor.rgb*=clamp(turfLight,.63,1.26);
       ${route?`
@@ -243,10 +301,22 @@ export function turf(m,canopy=null,route=null){
       float rake=p.y+.31*p.x+.68*sin(.20*p.x+.104*p.y)+.32*sin(.31*p.x-.16*p.y);
       float footprint=fwidth(rake);
       float lipAA=clamp(.82*(abs(drx)+abs(drz)),.003,.038);
+      // Slightly broken sod crest, entirely on the turf side. Widen the
+      // filter at distance, never the classified sand or playable bowl.
+      float sod=r+.009*clump.g+.007*patchy+.003*fleck;
+      float sodFace=smoothstep(1.-lipAA,1.+lipAA,sod)*
+        (1.-smoothstep(1.013,1.068+lipAA,sod));
+      diffuseColor.rgb*=1.+sodFace*(.17+.34*clump.r+.15*patchy);
       leafCover=smoothstep(1.-lipAA,1.,r);
       if(r<1.){
-        float area=abs(sandX.x*sandZ.y-sandX.y*sandZ.x);
-        float gradient=length(drx*sandZ-drz*sandX)/max(.00000001,area);
+        // Resolve the outward wall normal from the same lie contour. The
+        // sunward bank shades its own face; the opposite face catches sun.
+        float det=sandX.x*sandZ.y-sandX.y*sandZ.x;
+        vec2 grad=drx*sandZ-drz*sandX;
+        float mag=length(grad);
+        vec2 outward=sign(det)*vec2(grad.y,-grad.x)/max(1.e-9,mag);
+        float lee=dot(outward,sunXZ);
+        float gradient=mag/max(.00000001,abs(det));
         float gap=(1.-r)/clamp(gradient,.037,1.16);
         float wall=smoothstep(.65,.985,r);
         float sandGrain=textureGrad(grain,p*.62,sandX*.62,sandZ*.62).r-.5;
@@ -259,19 +329,37 @@ export function turf(m,canopy=null,route=null){
         float trough=abs(fract(track)-.5);
         float passFade=1.-smoothstep(.072,.34,footprint);
         float toothFade=1.-smoothstep(.007,.026,footprint);
-        float comb=smoothstep(.12,.56,gap)*(.83+.34*clump.b)*(1.-.62*wall);
+        float comb=smoothstep(.12,.56,gap)*(.83+.34*clump.b)*(1.-.86*wall);
         float rail=1.-smoothstep(.003,.045+.4*footprint,trough);
         float pass=sin(track*6.283)*.059-.135*rail+.031*cos(track*12.566);
-        float tinePhase=track*81.681+1.55*spread.g+.57*clump.r;
+        // Let a few strokes die out before they meet the wall. The
+        // final perimeter sweep follows the bowl, not the central rake.
+        float drag=smoothstep(-.18,.25,.73*spread.r+.42*clump.r+.55*region.b);
+        float tinePhase=track*81.681+1.55*spread.g+.57*clump.r+.48*drag;
         float tine=sin(tinePhase);
         float furrow=.105*tine-.086*tine*tine+.018;
         float lipNoise=.11*clump.r+.047*patchy+.022*fleck;
         float shoulder=1.-smoothstep(.015,.38,gap+lipNoise);
         float crimp=1.-smoothstep(.0,.063+.4*footprint,gap+.12*lipNoise);
-        vec3 sand=mix(vec3(.79,.646,.454),vec3(.485,.323,.185),wall*.70);
-        sand*=1.+grit+packing+comb*(furrow*toothFade+pass*passFade);
-        sand*=1.+.67*clamp(dot(slope.xz,vec2(.91,.40)),-.44,.30)*wall;
-        sand*=1.-.19*shoulder-.32*crimp;
+        float bankShade=smoothstep(-.16,.92,lee);
+        float lipShadow=1.-smoothstep(.035,.33+.78*bankShade,gap+lipNoise);
+        vec3 sand=mix(vec3(.795,.697,.509),vec3(.568,.419,.261),wall*.63);
+        float sweep=smoothstep(.63,.81,r)*(1.-smoothstep(.92,.98,r));
+        float sweepPhase=r*170.+2.8*spread.r+1.17*mottling;
+        float sweepFade=1.-smoothstep(.34,2.65,170.*(abs(drx)+abs(drz)));
+        sand*=1.+.92*grit+.83*packing+
+          comb*(.57+.56*drag)*(furrow*toothFade+.86*pass*passFade)
+          +sweep*(.079*sin(sweepPhase)*sweepFade+.095*drag);
+        sand*=1.+(.38*clamp(sunSlope,-.44,.30)-.16*lee)*wall;
+        sand*=mix(vec3(1.),vec3(.44,.52,.67),lipShadow*(.46+.54*bankShade));
+        // A narrow exposed root face under the sod gives the lip depth
+        // without lifting the mesh or changing a single collision point.
+        float rootDepth=gap+.34*lipNoise+.019*clump.g;
+        float roots=1.-smoothstep(.021,.105+.44*footprint,rootDepth);
+        vec3 rootMat=mix(vec3(.101,.062,.039),vec3(.225,.163,.076),
+          clamp(.66-.37*lee+.69*patchy+.49*clump.r,0.,1.));
+        sand*=1.-.16*shoulder-.22*crimp;
+        sand=mix(sand,rootMat,roots*.82);
         sandRelief=vec2(.32,.95)*(.15*cos(tinePhase)*toothFade+.049*cos(track*6.283)*passFade)*comb
                   +vec2(sandMedium,sandGrain)*.18;
         ${art.green?`
@@ -318,6 +406,27 @@ export function turf(m,canopy=null,route=null){
       float shade=texture2D(canopy,(p+vec2(112.,72.))/256.,1.3).a;
       diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.49,.62),shade*${art.shade.toFixed(3)});
     }
+    ${bank||route?`
+    // Close-cut tee deck. Restrict the cross-grain to the clipped area;
+    // use a filtered reel pass rather than introducing another texture.
+    vec2 deck=p-vec2(0.,${bank?'130.':'yards+1.6'});
+    float deckEdge=max(abs(deck.x)-3.25,abs(deck.y)-4.6)+.022*fleck;
+    // The final tee pass runs parallel to the deck cut. A narrow
+    // overlapping edge and the blade lean follow the same return line.
+    vec2 teeAxis=vec2(1.,${bank?'.20':'.22+.27*mowAxis.y'});
+    float teeWave=${bank?'2.4*dot(deck,teeAxis)':'2.54*dot(deck+vec2(0.,1.6),teeAxis)'}+.044*spread.g;
+    float teePixel=fwidth(teeWave);
+    float teeFade=1.-smoothstep(.68,2.48,teePixel);
+    float teeNap=(smoothstep(-.36,.36,sin(teeWave))-.5)*teeFade;
+    float teeMix=1.-smoothstep(-.022,.022,deckEdge);
+    float teeRim=smoothstep(-.49,-.39,deckEdge+.017*patchy);
+    float teeOverlap=(1.-smoothstep(.012,.059+.23*teePixel,abs(sin(teeWave))))*teeFade;
+    float teeLay=teeNap*mowGain*(1.-teeRim);
+    vec3 teeTint=vec3(1.037,1.045,1.006)*(1.+.22*teeLay-.064*teeOverlap*(1.-teeRim)
+      -.137*teeRim+.138*region.r+.105*spread.r);
+    diffuseColor.rgb*=mix(vec3(1.),teeTint,teeMix);
+    relief+=(cut*vec2(-teeAxis.y,1.))*(teeMix*teeLay*.115);
+    `:''}
     // Texture affects grass only, leaving the sand, path and pitch mark
     // visible and the underlying green/bunker classification untouched.
     diffuseColor.rgb*=1.+lawnReady*leafCover*clamp(lawnDetail,-.24,.24)*.84;

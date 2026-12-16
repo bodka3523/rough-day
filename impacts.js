@@ -7,6 +7,7 @@ const lakeY=-.93
 // every shot, without consuming any of the simulation's random numbers.
 export function impacts(scene,ball,sun){
  const group=new T.Group()
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  scene.add(group)
  const material=new T.MeshPhongMaterial({shininess:24})
  const chips=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,22)
@@ -64,7 +65,7 @@ export function impacts(scene,ball,sun){
  }))
  rings.rotation.x=-Math.PI/2
  group.add(rings)
- let cut=false,escaping=false,sand=false,water=false,strength=0,forward=0,side=0,duration=0
+ let dryLife=0,cut=false,escaping=false,sand=false,water=false,strength=0,forward=0,side=0,duration=0
  function clear(){group.visible=shadow.visible=false}
  clear()
  // Triggered only by a newly cut scar. Start just beyond the ball, in
@@ -90,18 +91,31 @@ export function impacts(scene,ball,sun){
      part.y=height(p.x,p.z)+.004-group.position.y
      part.u=.27*p.u+.54*gain*Math.cos(a);part.w=.27*p.w+.54*gain*Math.sin(a)
      part.v=(.76+.09*i)*gain;part.size=.004*gain
+     settleOnGround(part,i,.26)
    }
  }
  function sandRoll(p){
    emit('Bunker',p,p.u,p.w,Math.min(.12,Math.hypot(p.u,p.w)/36))
  }
  function land(surface,p,dx,dz,carry,speed){
-   if(surface!=='Water'&&surface!=='Bunker'&&(carry<10||!['Green','Fairway','Rough','Deep rough','Tee'].includes(surface)))return
+   if(surface!=='Water'&&surface!=='Bunker'&&(carry<10||!['Green','Fairway','Rough','Deep rough','Deep Rough','Tee'].includes(surface)))return
    emit(surface,p,dx,dz,Math.min(1,surface==='Bunker'?speed/46:carry/90))
+ }
+ // Cache one end point per fleck. Never sample height per particle per
+ // frame, or leave an imprint when a fragment flies beyond a dry edge.
+ function settleOnGround(chip,i,hold){
+   const flight=chip.v/5.36,travel=flight/(1+chip.drag*flight)
+   const a=group.position.x+chip.x+chip.u*travel,b=group.position.z+chip.z+chip.w*travel
+   const floor=height(a,b)-group.position.y-chip.y
+   chip.settle=!reduced.matches&&lie(a,b)!=='Water'&&Math.abs(floor)<.12
+   chip.floor=chip.settle?floor+.006:0
+   chip.end=flight+(chip.settle?hold*(.75+.25*Math.cos(i)):0)
+   if(!reduced.matches)dryLife=Math.max(dryLife,chip.start+chip.end)
  }
  function emit(surface,p,dx,dz,energy){
    cut=surface==='Cut'
    const green=surface==='Green'
+   const rough=surface==='Rough'||surface==='Deep rough'||surface==='Deep Rough'
    escaping=surface==='Sand strike'
    water=surface==='Water';sand=escaping||surface==='Bunker'
    const len=Math.hypot(dx,dz)||1
@@ -111,27 +125,32 @@ export function impacts(scene,ball,sun){
    group.position.set(x,water?lakeY+.005:height(x,z)+.003,z)
    age.value=0
    duration=water?.66:escaping?.58:sand?.38:cut?.34:green?.19:.25
+   // Sand and blades have drag, but tumbling soil travels further.
+   // Let them fall and settle independently of the short-lived dust.
+   dryLife=water?0:duration
    group.visible=true;rings.visible=water
    rings.scale.setScalar(strength)
    for(const [i,m] of dust.entries()){
-     m.visible=sand
+     m.visible=sand||(!water&&!reduced.matches&&i<2)
      if(sand)m.material.color.set([0xa47649,0xffedc8,0xfff6de][i])
+     else if(m.visible)m.material.color.set(i===0?0x382d16:green?0xbbcd74:0xd7c486)
    }
    material.specular.set(water?0xc2e8ff:0x0c0c08)
-   chips.count=escaping?22:Math.ceil((water?22:sand?18:cut?17:green?8:10)*strength)
+   const budget=water||escaping?22:sand?18:cut?17:rough?15:green?8:10
+   chips.count=water?Math.ceil(22*strength):Math.ceil(budget*(escaping?1:strength)*(reduced.matches?.45:1))
    let seed=123+Math.floor(len*103+x*37+z*13)
    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-   const spread=water?.92:escaping?3.45:sand?1.5:cut?1.02:green?.86:.91
-   const lift=water?2.46:escaping?5.1:sand?2.15:cut?1.77:green?1.04:1.23
-   const drift=water?.20:escaping?3.1:sand?.54:cut?1.67:.45
+   const spread=water?.92:escaping?3.45:sand?1.5:cut?1.02:rough?.76:green?.86:.91
+   const lift=water?2.46:escaping?5.1:sand?2.15:cut?1.77:rough?1.64:green?1.04:1.23
+   const drift=water?.20:escaping?3.1:sand?.54:cut?1.67:rough?.94:.45
    for(let i=0;i<chips.count;i++){
      const a=random()*Math.PI*2,r=(.25+.75*random())*strength*spread
      const c=Math.cos(a)*r+drift*strength,s=Math.sin(a)*r
      const u=c*forward-s*side,w=c*side+s*forward
      const v=(.42+.58*random())*lift*strength
      const soil=!water&&!sand&&!green&&i%3===0
-     const size=(.6+.6*random())*(water?.006:escaping?.012:sand?.007:soil?.008:cut?.005:green?.004:.0047)
-     const aspect=water?1.6:escaping?1.55:sand?1.18:soil?1.65:3.1
+     const size=(.6+.6*random())*(water?.006:escaping?.012:sand?.007:soil?.008:cut?.005:green?.0057:rough?.0067:.0057)
+     const aspect=water?1.6:escaping?1.55:sand?1.18:soil?1.65:rough?4.2:3.1
      Object.assign(parts[i],{u,v,w,size,aspect,start:0,x:0,y:0,z:0,spin:(random()-.5)*43})
      tint.set(water?0xa7d8e9:sand?(i%3===0?0xffedcd:i%3===1?0x9d7141:0xc49b62):soil?0x725032:i%2?0x91b54b:0x648636).multiplyScalar(.62+.54*random())
      // A small cohesive plug of turf tumbles ahead of the iron. Its
@@ -139,10 +158,17 @@ export function impacts(scene,ball,sun){
      if(cut&&i<2){
        Object.assign(parts[i],{u:(2.85*forward-.48*side)*strength,w:(2.85*side+.48*forward)*strength,v:1.80*strength})
        tint.set(i===0?0x523622:0x89a246)
+     }else if(rough&&!soil){
+       tint.set(i%2?0x5c7628:0x8fa744)
      }else if(green){
        // The pitch mark releases short, low flecks, not a second divot.
        parts[i].aspect=1.95
        tint.set(i%3===0?0x456025:i%3===1?0xb7ce6b:0x698633)
+     }
+     if(!water){
+       const chip=parts[i]
+       chip.drag=sand?1.75:cut&&i<2?.43:soil?.87:rough?2.85:2.12
+       settleOnGround(chip,i,green?.18:sand?.44:.34)
      }
      chips.setColorAt(i,tint)
    }
@@ -158,41 +184,80 @@ export function impacts(scene,ball,sun){
        normal.set(h-height(a+.01,b),.01,h-height(a,b+.01)).normalize()
        shadow.quaternion.setFromUnitVectors(up,normal)
        shadow.position.set(a,h+.002,b)
-       shadow.scale.setScalar(.095+.128*gap)
-       shadow.material.opacity=.62*(1-gap/.68)**1.6
+       // Ground the first bounce with a soft penumbra, and contract it
+       // back to the normal contact patch before the ball starts rolling.
+       const hop=T.MathUtils.smoothstep(gap,.012,.18)
+       shadow.scale.setScalar(.095+.128*gap+.082*hop)
+       shadow.material.opacity=(.62+.10*hop)*(1-gap/.68)**1.35
        shadow.visible=true
      }
    }
    if(!group.visible)return
    const t=age.value+=dt
-   if(t>duration){group.visible=false;return}
-   chips.visible=t<(sand?duration:(water?.46:duration)*strength)
+   if(t>Math.max(duration,dryLife)){group.visible=false;return}
+   chips.visible=water?t<.46*strength:t<dryLife
    if(chips.visible){
      for(let i=0;i<chips.count;i++){
        const {u,v,w,size,aspect,spin,start,x,y,z}=parts[i],elapsed=t-start
        const lift=elapsed*(v-5.36*elapsed)
-       pivot.position.set(x+u*elapsed,y+lift,z+w*elapsed)
-       const k=size*T.MathUtils.smoothstep(lift,0,.018)*(sand?1-T.MathUtils.smoothstep(t,duration*.6,duration):1)
+       let travel=elapsed,rise=lift,settle=0,scale=T.MathUtils.smoothstep(lift,0,.018)
+       if(!water){
+         const chip=parts[i],flight=v/5.36
+         const air=Math.min(elapsed,flight)
+         travel=air/(1+chip.drag*air)
+         if(chip.settle&&flight>0){
+           settle=T.MathUtils.smoothstep(elapsed,flight*.77,flight)
+           rise=Math.max(0,lift)+chip.floor*(air/flight)
+           scale=Math.max(scale,settle)*(1-T.MathUtils.smoothstep(elapsed,flight,chip.end))
+         }
+       }
+       pivot.position.set(x+u*travel,y+rise,z+w*travel)
+       const k=size*scale
        pivot.scale.set(k,k*aspect,k*(water?.93:.63))
        if(cut&&i<2){
-         const turn=25*elapsed,kick=strength*T.MathUtils.smoothstep(lift,0,.036)
+         const fall=v/5.36,angle=25*fall
+         const turn=25*Math.min(elapsed,fall)+settle*(Math.round(angle/(2*Math.PI))*2*Math.PI-angle)
+         const kick=strength*scale
          pivot.rotation.set(turn,Math.atan2(-forward,-side),0,'YXZ')
          pivot.scale.set(.022*kick,(i===1 ? .006 : .011)*kick,(i===1 ? .051 : .044)*kick)
          if(i) pivot.translateY(.009*kick)
        }else if(water)pivot.rotation.set(w*.52,0,-u*.52,'XYZ')
-       else pivot.rotation.set(i+t*spin,i*5,t*spin*.63,'XYZ')
+       else {
+         const roll=spin*Math.min(elapsed,v/5.36)
+         // Flatten spent flecks; don't leave blades sticking upright.
+         pivot.rotation.set(i+roll,i*5,roll*.63,'XYZ')
+         pivot.scale.y*=1-.58*settle
+       }
        pivot.updateMatrix();chips.setMatrixAt(i,pivot.matrix)
      }
      chips.instanceMatrix.needsUpdate=true
    }
+   // A brief low fan of chaff keys the first contact to the actual
+   // direction of travel. Reuse two sand sprites; no screen-space flash.
+   if(!water&&!sand&&!reduced.matches){
+     const f=Math.min(1,t/duration),span=strength*(.08+.27*f)
+     for(let i=0;i<2;i++){
+       const m=dust[i],drift=t*strength*(cut?1.22:.58)*(i?.92:.33)
+       m.visible=f<1
+       m.position.set(forward*drift,.009+i*.07*f*strength,side*drift)
+       m.material.rotation=0
+       m.scale.set(1.32*span,(i?.69:.32)*span,1)
+       m.material.opacity=strength*(i?.42:.56)*(1-f)**1.6
+     }
+   }
    if(sand)dust.forEach((m,i)=>{
+     m.visible=t<duration
+     if(!m.visible)return
      const f=t/duration,drift=t*(1-.52*f)*strength
-     const dx=(.33+.37*i)*(escaping?3.1:1),dz=(i===1?-1:i===2?1:0)*(escaping?1.46:.64)
+     // Broad low skirt of disturbed sand, then finer lofted grains
+     // breaking off at different rates on either side of the strike.
+     const dx=(.33+.37*i)*(escaping?3.1:1),dz=(i===1?-1:i===2?.76:0)*(escaping?1.46:.64)
      const rise=(.26+.34*i)*(escaping?3.5:1)
      m.position.set((dx*forward-dz*side)*drift,.016+rise*drift,(dx*side+dz*forward)*drift)
      const width=(.14+(escaping?4.7:1.81)*drift)*strength
-     m.scale.set(width*1.45,width*(i===0?.56:1),1)
-     m.material.opacity=(escaping?.86:.68)*strength*(1-f)**1.65
+     m.material.rotation=i===0?0:(i===1?.44:-.38)*(1-f)
+     m.scale.set(width*(i===0?1.74:1.12),width*(i===0?.48:1.49),1)
+     m.material.opacity=(escaping?.86:.68)*strength*(1-f)**(i===0?1.55:1.34)
    })
  }
  return {divot,land,sandStrike,sandBounce,sandRoll,update,clear}
