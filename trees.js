@@ -1,52 +1,87 @@
+import {furrows} from './tree-bark.js'
 import {sprayMap} from './sprays.js'
 import * as T from './three.module.js'
 import {scenicHeight,islet,shore} from './course.js'
 import {makeOakGeometry} from './tree-oak.js'
 import {pineGeometry} from './tree-pine.js'
 
-// The leaf mesh defines the silhouette. Shade its outer tips and
-// occluded branch junctions in world space, including the lake reflection.
+let barkMap
+function barkTexture(){
+ if(!barkMap){
+   barkMap=new T.DataTexture(furrows(),128,128,T.RedFormat)
+   barkMap.wrapS=barkMap.wrapT=T.RepeatWrapping
+   barkMap.generateMipmaps=true
+   barkMap.minFilter=T.LinearMipmapLinearFilter
+   barkMap.magFilter=T.LinearFilter
+   barkMap.needsUpdate=true
+ }
+ return barkMap
+}
+
+// Blender-baked folded sprays need both faces. Their lighting is based
+// on the crown and twig, never the view, so the lake sees the same tree.
 export function groveMaterial(sun,pine){
  const sprig=sprayMap(pine)
- const mat=new T.MeshBasicMaterial({vertexColors:true})
+ const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  mat.onBeforeCompile=s=>{
    s.uniforms.treeSun={value:sun}
    s.uniforms.sprig={value:sprig}
-   s.fragmentShader='uniform sampler2D sprig;varying vec2 leafUV;varying vec3 bark;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   s.uniforms.barkFurrows={value:barkTexture()}
+   s.fragmentShader='uniform sampler2D sprig,barkFurrows;varying vec2 leafUV;varying vec3 bark;\n'+s.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      if(leafUV.x>=0.){
-       vec4 shoot=texture2D(sprig,leafUV,-.68);
-       if(shoot.a<.32)discard;
-       diffuseColor.rgb*=.17+1.15*shoot.r;
-     }else if(leafUV.x<-.5){
-       float u=35.*(bark.x+bark.z)+sin(bark.y*1.6+13.*bark.z);
-       float ridges=sin(u)+.66*sin(2.37*u+.8*bark.y);
-       float fade=1.-smoothstep(.7,3.5,fwidth(u));
-       diffuseColor.rgb*=.72+.11*fade*ridges;
+       // Ease the alpha threshold across mip levels. Filtering holds
+       // foliage at a distance but doesn't reveal the fan's outer rim.
+       vec4 shoot=texture2D(sprig,leafUV,-.23);
+       vec2 dv=fwidth(leafUV);
+       float span=max(dv.x,dv.y);
+       // A spray seen nearly edge-on must not collapse into an opaque
+       // line when its entire texture averages to a single texel.
+       vec2 q=abs(2.*leafUV-1.);
+       float support=1.-smoothstep(.80,1.01,q.x+.72*q.y);
+       if(shoot.a*support<mix(.43,.29,smoothstep(.025,.16,span))+.25*smoothstep(.26,.74,span))discard;
+       diffuseColor.rgb*=.19+1.21*shoot.r;
+     }else if(leafUV.x< -1.5){
+       // Circumferential relief stays locked to the trunk, even on
+       // curved oaks. Mips suppress detail at distance and grazing angles.
+       float relief=texture2D(barkFurrows,leafUV).r;
+       diffuseColor.rgb*=mix(vec3(.16,.14,.13),vec3(1.56,1.68,1.79),relief);
+     }else{
+       float relief=texture2D(barkFurrows,vec2(dot(bark.xz,vec2(.41,.63)),bark.y*.83)).r;
+       diffuseColor.rgb*=.48+.62*relief;
      }
    `)
    s.vertexShader='uniform vec3 treeSun;varying vec2 leafUV;varying vec3 bark;\n'+s.vertexShader.replace('#include <project_vertex>',`
      #include <project_vertex>
      leafUV=uv;
+     if(uv.x< -1.5){
+       leafUV=vec2(uv.x,uv.y*5.8)-fract(instanceMatrix[3].xz*.37);
+     }
      bark=(instanceMatrix*vec4(position,1.)).xyz;
      mat3 m=mat3(instanceMatrix);
      vec3 N=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
-     // Whole-crown occlusion and individual leaf orientation are separate:
-     // branch tips at the sunward edge glow, but the trunk and inner leaves
-     // stay under the canopy. Shared by the eye and reflected views.
+     vec3 delta=bark-instanceMatrix[3].xyz;
      float facing=dot(N,treeSun);
-     float height=position.y;
-     vec3 radial=bark-instanceMatrix[3].xyz;
-     float outside=dot(treeSun.xz,radial.xz)/length(m[1]);
-     float crown=smoothstep(.28,.96,height+.83*outside);
-     float lit=smoothstep(-.38,.96,facing);
-     vec3 skylight=mix(vec3(.33,.48,.64),vec3(.57,.74,.84),crown);
-     vec3 direct=mix(vec3(.93,1.,.83),vec3(1.92,1.72,1.16),crown);
-     vColor.rgb*=mix(skylight,direct,lit);
-     vColor.rgb*=mix(vec3(.56,.64,.74),vec3(1.),smoothstep(.0,.24,height));
-     // Only bridge the very distant treeline to the scene fog. No veil
+     float outside=dot(treeSun.xz,delta.xz)/length(m[1]);
+     float crown=smoothstep(.31,.97,position.y+.96*outside);
+     if(uv.x>=0.){
+       // Upturned sprays catch sky light on both sides. Give the sunlit
+       // top and the open edge priority over a single polygon's normal.
+       float tip=smoothstep(.04,.97,uv.y);
+       float lit=smoothstep(-.12,1.12,.53*abs(facing)+.84*crown+.36*tip-.54);
+       vec3 shade=vec3(.37,.46,.63)+vec3(.10,.13,.14)*tip;
+       vec3 light=vec3(1.62,1.46,1.25)+vec3(.41,.28,.05)*tip;
+       // Vary whole trees, not separate facets. Static under camera motion.
+       float tint=fract(dot(instanceMatrix[3].xz,vec2(.297,.436)))-.5;
+       vColor.rgb*=mix(shade,light,lit)*(vec3(1.)+tint*vec3(.39,.145,-.27));
+     }else{
+       float lit=smoothstep(-.21,.95,facing);
+       vColor.rgb*=mix(vec3(.38,.47,.59),vec3(.88,.92,.84)+.78*crown,lit);
+     }
+     vColor.rgb*=mix(vec3(.51,.61,.72),vec3(1.),smoothstep(.0,.24,position.y));
+     // Bridge the distant treeline to the scene fog. No veil
      // at approach, carry or low flyby distance; none tied to altitude.
-     float haze=.105*smoothstep(100.,294.,length(cameraPosition-instanceMatrix[3].xyz));
+     float haze=.165*smoothstep(67.,268.,length(cameraPosition-instanceMatrix[3].xyz));
      vColor.rgb=mix(vColor.rgb,vec3(.114,.18,.213),haze);
    `)
  }

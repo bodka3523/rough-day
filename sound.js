@@ -1,3 +1,4 @@
+import {cueGallery} from './crowd-performance.js'
 import {galleryAudio} from './gallery-audio.js'
 import {createAmbience} from './ambience.js'
 
@@ -69,6 +70,7 @@ export function soundboard(button){
    ambience.start(context)
  }
  function react(tier){
+   cueGallery(tier) // Muting audio should not freeze the gallery.
    return !muted&&gallery.react(context,buffers.get('gallery'),tier)
  }
  function clear(){

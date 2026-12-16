@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {pilot,woodlandTint} from './course-art.js'
 import {hole as h} from './holes.js'
 import {groundHeight} from './routing.js'
 
@@ -21,17 +22,18 @@ function hummock(rand){
      pos.push(a,b,c)
      bud.push((a-x)/r,(b-y)/t,(c-z)/r)
      const v=brightness*tone
-     colors.push(v*(.74+.31*b),v,v*(1.12-.34*b))
+     const canopy=Math.max(0,Math.min(1,(b+.04)/1.19))
+     colors.push(v*(.72+.30*canopy),v*(.90+.10*canopy),v*(.87-.18*canopy))
    }
-   point(x,y-t,z,.31)
+   point(x,y-t,z,.40)
    const phase=rand()*6
    for(let j=0;j<sides;j++){
      const a=phase+j*2*Math.PI/sides,d=r*(1.02+.19*rand())
-     point(x+d*Math.cos(a),y+t*(.24+.28*rand()),z+d*Math.sin(a),.57+.38*rand())
+     point(x+d*Math.cos(a),y+t*(.20+.39*rand()),z+d*Math.sin(a),.64+.29*rand())
      const u=start+j+1,v=start+(j+1)%sides+1
      indices.push(start,u,v,start+sides+1,v,u)
    }
-   point(x+r*(rand()-.5)*.33,y+1.16*t,z+r*(rand()-.5)*.33,1.23)
+   point(x+r*(rand()-.5)*.38,y+1.13*t,z+r*(rand()-.5)*.38,1.15)
  }
  lobe(0,.17,0,.55,.61,8,.82)
  for(let j=0;j<7;j++){
@@ -64,10 +66,14 @@ function leafLight(sun,rand){
      canopyUV=p*.029;vBud=bud;
      mat3 b=mat3(instanceMatrix);
      vec3 n=normalize(b*(normal/vec3(dot(b[0],b[0]),dot(b[1],b[1]),dot(b[2],b[2]))));
-     float sunlit=smoothstep(-.2,1.,dot(n,horizonSun));
-     vColor.rgb*=mix(vec3(.53,.63,.78),vec3(1.35,1.28,1.08),sunlit);
-     float depth=.27*smoothstep(65.,310.,length(cameraPosition-p));
-     vColor.rgb=mix(vColor.rgb,vec3(.127,.187,.22),depth);
+     // The canopy is green even in shade. Carry blue skylight mostly
+     // into the outer layers rather than turning nearby trees teal.
+     float sunlit=smoothstep(-.28,1.,dot(n,horizonSun));
+     vColor.rgb*=mix(vec3(.71,.81,.91),vec3(1.32,1.26,1.10),sunlit);
+     // Horizontal range keeps the woodland consistent when the camera
+     // gets high enough to see several belts at once.
+     float depth=.26*smoothstep(118.,365.,length(cameraPosition.xz-p.xz));
+     vColor.rgb=mix(vColor.rgb,vec3(.129,.179,.180),depth);
    `)
    s.fragmentShader='uniform sampler2D leaves;varying vec3 canopyUV,vBud;\n'+s.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
@@ -76,7 +82,9 @@ function leafLight(sun,rand){
      // Erode the outermost twigs in 3D; the solid core remains opaque
      // and the sky can peek between boughs from any viewing direction.
      if(dot(vBud.xz,vBud.xz)*.71+pow(max(0.,vBud.y),2.)>.92+.6*patina+.28*clusters)discard;
-     diffuseColor.rgb*=1.+.75*patina+.51*clusters;
+     float crown=clamp(vBud.y+.36,0.,1.);
+     diffuseColor.rgb*=1.+(.42+.19*crown)*patina+.58*clusters;
+     diffuseColor.rgb*=mix(vec3(.92,.97,1.04),vec3(1.08,1.02,.91),crown);
    `)
  }
  return m
@@ -87,6 +95,9 @@ const sites={3:[-48,-49],5:[41,-56],9:[-6,-56],11:[-51,-52],13:[-59,-50],16:[26,
 export function horizon(scene,c,sun){
  let state=14383+h.number*391
  const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+ // Vary the skyline of the outer forest only. No changes to geometry
+ // inside the stakes, tree positions, the terrain or the lodges.
+ const skyline=pilot?.kind==='pine'?1.18:pilot?.kind==='open'?.78:pilot?.kind==='creek'?1.06:.88
  const material=leafLight(sun,rand)
  const geometry=[hummock(rand),hummock(rand)]
  // Staggered woods with clearings. The outer bands are wider and lower
@@ -102,15 +113,19 @@ export function horizon(scene,c,sun){
        const edge=offset+step*(.95*rand()+.58*scallop)
        const x=flank?side*(151+edge):u
        const z=flank?u+h.yards/2:(side>0?h.yards+82+edge:-92-edge)
-       const high=9.7+rand()*6.8+2.1*scallop-offset*.014
+       const high=(9.7+rand()*6.8+2.1*scallop-offset*.014)*skyline
        const width=step*(1.52+rand()*.82)
        const angle=rand()*Math.PI*2
        const matrix=new T.Matrix4().makeRotationY(angle)
          .scale(new T.Vector3(width,high,width*(.65+rand()*.54)))
          .setPosition(x,scenicHeight(x,z)-.8,z)
-       const moss=rand(),b=.76+rand()*.43
-       const color=new T.Color().setRGB(.034+.055*moss,.084+.059*moss,.043-.014*moss).multiplyScalar(b)
-       rows.push([matrix,color])
+       const moss=rand(),b=.81+rand()*.36
+       // Green oak clusters and cooler pine bands use the same existing
+       // batches. The broad variation follows the course, not the view.
+       const woodland=.5+.5*Math.sin(.034*x+.022*z+phase)
+       const color=new T.Color().setRGB(.032+.050*moss+.027*woodland,
+         .078+.061*moss+.023*woodland,.036+.013*(1-moss)-.008*woodland).multiplyScalar(b)
+       rows.push([matrix,woodlandTint(color,x,z,woodland<.5)])
      }
    }
    // Reuse the green-side batch for clipped plantings beside the steps.

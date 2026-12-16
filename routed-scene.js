@@ -5,7 +5,7 @@ import {boundaryCut,markLimits} from './boundary-reading.js'
 import {yardageSeat} from './asset-fixtures--fixtures.js'
 import {closingGallery} from './closing-gallery.js'
 import {bakedRoutedGrid,computeRoutedGrid} from './routed-grid.js'
-import {art,pilot} from './course-art.js'
+import {art,pilot,woodlandTint} from './course-art.js'
 import {signedBanks,directShortCut} from './creek-art.js'
 import {horizon,scenicHeight} from './routed-horizon.js'
 import {grounds} from './route-furniture.js'
@@ -33,8 +33,12 @@ const fairway=`
  float surround=min(length(vec2(p.x,fromTee))-12.,(edge-1.45)*13.);
  float shoulder=smoothstep(8.25,11.75,min(seam,surround+10.)+1.75*region.r+spread.g);
  float firstCut=1.-smoothstep(1.45,4.8,seam/cutWidth+2.4*region.g+.76*spread.x);
- float swath=dot(p,mowAxis)+.52*sin(.047*p.y)+.15*region.g;
- float wave=.54*swath;
+ // Gently bow the cut into the dogleg. Follow just part of the
+ // lateral offset, leaving the player to choose their landing line.
+ float run=p.y/yards;
+ float arc=${(1.44*landing[0]).toFixed(2)}*run*(1.-run);
+ float swath=dot(p-vec2(arc,0.),mowAxis)+.52*sin(.047*p.y)+.15*region.g;
+ float wave=${(Math.PI/art.lane).toFixed(4)}*swath;
  float fade=1.-smoothstep(.72,2.85,fwidth(wave));
  float stripe=sin(wave);
  float mow=(.069*(2.*smoothstep(-.6,.6,stripe)-1.)+.024*stripe)*fade*mowGain;
@@ -174,7 +178,8 @@ function canopy(scene,rand,sun){
       .scale(new T.Vector3(W,H,D)).setPosition(x,height(x,z)-(shrub?H*.34:.14),z)
    const b=(shrub?.56:.72)+rand()*.31,t=(rand()-.5)*.23
    if(back&&reserved(x,z,H))return
-   groups.get(sector).rows.push([matrix,new T.Color().setRGB(b+t,b,b-t)])
+   const tint=new T.Color().setRGB(b+t,b,b-t)
+   groups.get(sector).rows.push([matrix,woodlandTint(tint,x,z,conifer)])
    if(back){
      const reach=H*.7/sun.y
      shade(x,z,W*.25,.78)

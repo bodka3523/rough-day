@@ -28,7 +28,7 @@ export function sprayMap(pine){
      stem(x,v,X,Y,1.55)
      for(let k=0;k<(pine?9:4);k++){
        const f=rand()
-       const value=115+rand()*110+f*25
+       const value=Math.min(255,55+rand()*115+f*34+t*49)
        c.fillStyle='rgb('+value+','+value+','+value+')'
        c.beginPath()
        c.ellipse(x+(X-x)*f,v+(Y-v)*f,pine?12:6+rand()*5,pine?1.1:2.7+rand()*1.6,a+(rand()-.5)*2,0,Math.PI*2)
@@ -45,7 +45,7 @@ export function sprayMap(pine){
    const angle=Math.atan2(v,u)
    const edge=.77+.095*Math.sin(19*angle)+.094*Math.cos(39*angle)+.07*Math.sin(10*angle)
    const dist=Math.abs(u)+Math.abs(v)*.77
-   if(dist>edge&&Math.abs(u)>.035)pixels.data[i+3]=0
+   if((dist>edge&&Math.abs(u)>.035)||Math.abs(v)>.965||Math.abs(u)>.96)pixels.data[i+3]=0
  }
  c.putImageData(pixels,0,0)
  const tex=new T.CanvasTexture(sheet)

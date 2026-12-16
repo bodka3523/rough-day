@@ -76,8 +76,11 @@ export function gallery(scene,random,canopy,sun){
      for(let offset=-width/2+.48;offset<width/2-.32;offset+=.69){
        if(Math.abs(offset)<.8||rnd()<.075)continue
        const x=cx+offset+.12*(rnd()-.5),drift=.045*(rnd()-.5),seated=rnd()<.53
-       spectator(x,y+.016,z+drift+(seated?-.16:.17),roof ? .75-.035*row : 1,false,seated)
+       spectator(x,y+.016,z+drift+(seated?-.16:.17),roof ? .79-.22*row/(rows-1)+.12*Math.pow(2*offset/width,4) : 1,false,seated)
        const viewer=crowd[crowd.length-1]
+       // A gently fanned gallery follows play instead of facing a wall.
+       viewer.angle-=Math.atan2(x,42)*.64
+       viewer.turn-=Math.atan2(x,42)*.24
        if(seated)viewer.size=1
        // Closest row of the main grandstand uses the same detailed patrons
        // as routed holes, with its own distance switch for fly-throughs.
@@ -105,12 +108,51 @@ export function gallery(scene,random,canopy,sun){
  // Two stepped grass terraces bracket a continuous walking path.
  const path=x=>-38.6+2.5*Math.sin(x*.075)
  const level=(x,z)=>ground(x,z)+.38
+ // Bake the shadows of the fixed terrace patrons onto two narrow ribbons
+ // together. No shadow map casters, transparent layers or per-frame work.
+ const walk=document.createElement('canvas')
+ walk.width=1536;walk.height=128
+ const ctx=walk.getContext('2d'),vertices=[],uv=[],tris=[]
+ const step=75/walk.width
  for(let tier=0;tier<2;tier++){
    const width=tier?2:2.8
+   const back=tier?1.1:width/2,lip=width/2
+   ctx.save()
+   ctx.beginPath();ctx.rect(0,64*tier,walk.width,64);ctx.clip()
+   const grass=ctx.createLinearGradient(0,64*tier,0,64*(tier+1))
+   grass.addColorStop(0,tier?'#525e35':'#8b7965')
+   grass.addColorStop(.25,tier?'#728646':'#bfad93')
+   grass.addColorStop(.88,tier?'#809957':'#c8b799')
+   grass.addColorStop(1,tier?'#697c46':'#ad9c7f')
+   ctx.fillStyle=grass;ctx.fillRect(0,tier*64,walk.width,64)
+   ctx.translate(36.5/step,tier*64+64*back/(lip+back));ctx.scale(1/step,64/(lip+back))
+   function shade(x,d,h){
+     // The short cast shadow follows the existing key light, with a
+     // broader, darker stamp directly under both feet.
+     const dx=-sun.x*h/sun.y,dz=-sun.z*h/sun.y+path(x)-path(x+dx)
+     ctx.save();ctx.translate(x,d);ctx.rotate(Math.atan2(dz,dx))
+     const l=Math.hypot(dx,dz)
+     ctx.fillStyle='rgba(19,29,29,.31)';ctx.beginPath()
+     ctx.moveTo(0,-.14);ctx.lineTo(l*.52,-.17);ctx.lineTo(l*.82,-.255)
+     ctx.lineTo(l*.91,-.102);ctx.arc(l,0,.117,-Math.PI/2,Math.PI/2)
+     ctx.lineTo(l*.91,.12);ctx.lineTo(l*.82,.23);ctx.lineTo(l*.52,.17)
+     ctx.lineTo(0,.14);ctx.lineTo(0,.025);ctx.lineTo(l*.46,0);ctx.lineTo(0,-.025)
+     ctx.fill();ctx.restore()
+     const falloff=ctx.createRadialGradient(x,d,0,x,d,.41)
+     falloff.addColorStop(0,'rgba(15,22,19,.67)');falloff.addColorStop(1,'rgba(15,22,19,0)')
+     ctx.fillStyle=falloff;ctx.fillRect(x-.42,d-.42,.84,.84)
+   }
+   for(let i=0;i<=75;i++){
+     const x=i-36.5,z=path(x)+tier*2.5,n=vertices.length/3
+     const y=level(x,z)-.01
+     vertices.push(x,y,z-back,x,y,z+lip)
+     uv.push(i/75,tier/2+.006,i/75,(tier+1)/2-.006)
+     if(i)tris.push(n-2,n-1,n,n,n-1,n+1)
+   }
    for(let x=-36;x<39;x++){
      const z=path(x)+tier*2.5,y=level(x,z)
      const slope=Math.atan((level(x+.5,path(x+.5)+tier*2.5)-level(x-.5,path(x-.5)+tier*2.5)))
-     box(tier?0x78914c:0xc8b799,x,y-.11,z,1.1,.2,width,slope)
+     box(tier?0x57653e:0x927e65,x,y-.14,z,1.1,.14,width,slope)
      box(0x564f40,x,y-.5,z+width/2,1.12,1,.18,slope)
      box(0xd7ceac,x,y,z+width/2,1.1,.09,.23,slope)
      if(Math.abs(x)<3||Math.abs(x+29)<1)continue
@@ -118,10 +160,33 @@ export function gallery(scene,random,canopy,sun){
      if(x%3===0)box(pine,x,y+.49,z+width*.44,.083,1,.083)
      if((x+41+tier*3)%9<2||rnd()<.13)continue
      const marshal=tier&&x%8===0
-     spectator(x+rnd()*.28,y,z+.25,1,marshal)
-     if(!tier&&rnd()<.75)spectator(x+.44,y,z-.57,.87)
+     const guest=(u,v,s)=>{
+       const center=path(u)+tier*2.5
+       spectator(u,level(u,center)-.01,v,s,marshal)
+       shade(u,v-center,crowd[crowd.length-1].size*1.52)
+     }
+     guest(x+rnd()*.28,z+.25,1)
+     if(!tier&&rnd()<.75)guest(x+.44,z-.57,.87)
    }
+   ctx.restore()
  }
+ // Low-contrast grain breaks up smooth turf without touching the game RNG.
+ const grain=ctx.getImageData(0,0,walk.width,walk.height),pixels=grain.data
+ let seedWalk=1729
+ for(let i=0;i<pixels.length;i+=4){
+   seedWalk=(Math.imul(seedWalk,1664525)+1013904223)>>>0
+   const v=(seedWalk/4294967296-.5)*(i<pixels.length/2?12:23)
+   pixels[i]+=v;pixels[i+1]+=v;pixels[i+2]+=v
+ }
+ ctx.putImageData(grain,0,0)
+ const strip=new T.BufferGeometry(),walkMap=new T.CanvasTexture(walk)
+ strip.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ strip.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ strip.setIndex(tris);strip.computeVertexNormals()
+ walkMap.flipY=false;walkMap.colorSpace=T.SRGBColorSpace;walkMap.anisotropy=4
+ const terrace=new T.Mesh(strip,new T.MeshStandardMaterial({map:walkMap,roughness:1}))
+ terrace.name='Gallery terraces • baked shadows'
+ scene.add(terrace)
  // Low marquees on the ridge. Leave a break between roofs at the pin.
  for(const [x,z,size] of [[-12,-57,8],[-5,-56,6],[1,-58,5.7],[6,-57,4.6],[16,-59,7],[23,-61,6]]){
    const y=ground(x,z)+3.3

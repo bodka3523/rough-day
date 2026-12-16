@@ -37,7 +37,29 @@ export function grandstand(scene,{cx,base,cz,yaw=0,width,rows,covered,island=fal
      v.set(p[3*i]*w,p[3*i+1]*h,p[3*i+2]*d)
      if(rot)v.applyQuaternion(rot)
      xyz.push(v.x+x,v.y+y,v.z+z)
-     const c=color(tint??slots[i]);rgb.push(c[0],c[1],c[2])
+     // Shade the seating bowl, not the sunlit roof and fascia. A cool
+     // skylight wash reaches exposed aisle ends and the open front.
+     const finish=tint??slots[i],c=color(finish)
+     const inset=Math.min(1,Math.max(0,(front-v.z-z)*.56),Math.max(0,(width*.5-Math.abs(x+v.x))*.69))
+     const shelter=covered&&name!=='canvas'&&v.y+y<top+2.1?inset:0
+     // Bake material response in the existing vertex colours. The awning
+     // picks up light on its ridgelines and loses it in the fabric valleys;
+     // the low cedar skirt sits in the shadow of the projecting front rail.
+     const a=p[3*i],b=p[3*i+1],t=p[3*i+2]
+     let finishGain=1
+     if(name==='canvas'){
+       const valance=.86+.12*b+.12*Math.abs(a)
+       finishGain=finish===paint.seam?.76:valance-(finish===paint.stone?.16:0)
+     }else if(name==='trim')finishGain=.28+.25*(.5-b)
+     else if(name==='front')finishGain=finish===paint.forest?.88+.66*(.5+b):.84+.12*b
+     else if(name==='back')finishGain=.48+.55*b
+     else if(name==='bench'||name==='deck')finishGain=.69+.46*t
+     else if(name==='step')finishGain=.79+.34*t
+     else if(name==='block'&&finish===paint.shade)finishGain=1.14-.32*b
+     const shade=finishGain*(1-.15*inset-.36*shelter)
+     const bounce=tint===paint.shade?5:0
+     rgb.push(Math.min(255,Math.round(c[0]*shade+bounce)),Math.min(255,Math.round(c[1]*(shade+.045*shelter)+bounce*1.6)),
+       Math.min(255,Math.round(c[2]*(shade+.13*shelter)+bounce*1.8)))
    }
    for(const i of idx)indices.push(start+i)
  }
